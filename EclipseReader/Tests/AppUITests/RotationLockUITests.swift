@@ -23,8 +23,17 @@ final class RotationLockUITests: XCTestCase {
         resume.tap()
 
         let lock = app.buttons["rotationLock"]
-        if !lock.waitForExistence(timeout: 4) { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
-        XCTAssertTrue(lock.waitForExistence(timeout: 4))
+        let close = app.buttons["Close reader"]
+        let opened = close.waitForExistence(timeout: 6)
+        print("CHECK|rotation|reader open=\(opened)")
+        if !lock.waitForExistence(timeout: 3) { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+        if !lock.waitForExistence(timeout: 4) {
+            for line in app.debugDescription.split(separator: "\n") where line.contains("Button") || line.contains("Window") {
+                print("CHECK|rotation|tree|\(line.trimmingCharacters(in: .whitespaces).prefix(200))")
+            }
+        }
+        XCTAssertTrue(opened, "The reader didn't open from the series page")
+        XCTAssertTrue(lock.exists)
         sleep(1)
         let portrait = app.windows.firstMatch.frame
         print("CHECK|rotation|portrait window \(portrait)")
