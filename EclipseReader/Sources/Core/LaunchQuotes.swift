@@ -5,7 +5,15 @@ public struct LaunchQuote: Hashable, Sendable, Codable {
     public let text: String
     public let who: String
     public let work: String
-    public init(text: String, who: String, work: String) { self.text = text; self.who = who; self.work = work }
+    public init(text: String, who: String, work: String) {
+        self.text = TextEntities.decode(text); self.who = TextEntities.decode(who); self.work = TextEntities.decode(work)
+    }
+    enum CodingKeys: String, CodingKey { case text, who, work }
+    /// Cards saved by older builds may still hold raw codes like "&rsquo;"; tidy them on load.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(text: try c.decode(String.self, forKey: .text), who: try c.decode(String.self, forKey: .who), work: try c.decode(String.self, forKey: .work))
+    }
 }
 
 /// The series behind a quote, checked on AniList: cover, score and what it is.
@@ -63,7 +71,7 @@ public struct Spotlight: Codable, Hashable, Sendable, Identifiable {
     public let pick: Bool
     public var id: String { quote.text + "|" + quote.work }
     /// The name to search and show: AniList's English title when it has one.
-    public var work: String { media?.title ?? quote.work }
+    public var work: String { media.map { TextEntities.decode($0.title) } ?? quote.work }
     public init(quote: LaunchQuote, media: SpotlightMedia?, download: URL? = nil, pick: Bool = false) {
         self.quote = quote; self.media = media; self.download = download; self.pick = pick
     }
@@ -105,7 +113,7 @@ public enum QuoteFeed {
     }
 
     static func tidy(_ text: String) -> String {
-        text.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+        TextEntities.decode(text).replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "\"“”")))
     }
 
@@ -289,7 +297,7 @@ public enum QuoteFeed {
     /// rather than shown with its line cut off mid-sentence.
     static func synopsisLine(_ raw: String?) -> String? {
         guard let raw else { return nil }
-        let text = raw.replacingOccurrences(of: #"<[^>]+>"#, with: " ", options: .regularExpression)
+        let text = TextEntities.decode(raw.replacingOccurrences(of: #"<[^>]+>"#, with: " ", options: .regularExpression))
             .replacingOccurrences(of: #"\((?:Source|Written by)[^)]*\)|\[(?:Written by|Source)[^\]]*\]"#, with: "", options: [.regularExpression, .caseInsensitive])
             .replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
             .trimmingCharacters(in: .whitespaces)
@@ -342,7 +350,7 @@ public enum QuoteFeed {
         let category = SpotlightPreference.category(format: entry["format"] as? String, country: country)
         let kind = category == .novels ? "Light novel" : category.title
         let year = ((entry["startDate"] as? [String: Any])?["year"] as? Int).map(String.init)
-        var media = SpotlightMedia(id: id, title: english ?? romaji ?? "Untitled", cover: cover,
+        var media = SpotlightMedia(id: id, title: TextEntities.decode(english ?? romaji ?? "Untitled"), cover: cover,
                                    score: entry["averageScore"] as? Int,
                                    detail: [kind, year].compactMap { $0 }.joined(separator: " · "), category: category, country: country)
         media.native = titles?["native"] as? String

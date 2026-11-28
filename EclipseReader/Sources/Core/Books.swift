@@ -731,3 +731,20 @@ enum MOBIReader {
         return out
     }
 }
+
+
+/// Turns HTML character codes into the characters they stand for ("A Bride&rsquo;s Story" →
+/// "A Bride’s Story", "&#8217;", "&#x2019;"), including text that was escaped twice
+/// ("&amp;rsquo;"). Use it on any text from a website or API before showing it.
+public enum TextEntities {
+    public static func decode(_ text: String) -> String {
+        var out = text
+        for _ in 0..<3 {
+            guard out.contains("&") else { break }
+            let next = BookText.entities(out)
+            if next == out { break }
+            out = next
+        }
+        return out
+    }
+}

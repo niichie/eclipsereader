@@ -94,7 +94,7 @@ public enum AniListAPI {
             guard (node["rating"] as? Int ?? 0) > 0, let item = node["mediaRecommendation"] as? [String: Any],
                   let id = item["id"] as? Int, item["isAdult"] as? Bool != true, seen.insert(id).inserted else { return nil }
             let titles = item["title"] as? [String: Any]
-            let title = (titles?["english"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? (titles?["romaji"] as? String) ?? "Untitled"
+            let title = TextEntities.decode((titles?["english"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? (titles?["romaji"] as? String) ?? "Untitled")
             let cover = ((item["coverImage"] as? [String: Any])?["large"] as? String).flatMap(URL.init(string:))
             let kind: String = switch item["countryOfOrigin"] as? String {
             case "KR": "Manhwa"
@@ -140,7 +140,7 @@ public enum AniListAPI {
         return list.compactMap { item -> AniListMedia? in
             guard let id = item["id"] as? Int else { return nil }
             let titles = item["title"] as? [String: Any]
-            let title = (titles?["english"] as? String) ?? (titles?["romaji"] as? String) ?? "Untitled"
+            let title = TextEntities.decode((titles?["english"] as? String) ?? (titles?["romaji"] as? String) ?? "Untitled")
             let cover = ((item["coverImage"] as? [String: Any])?["medium"] as? String).flatMap(URL.init(string:))
             let year = (item["startDate"] as? [String: Any])?["year"] as? Int
             return AniListMedia(id: id, title: title, cover: cover, chapters: item["chapters"] as? Int,

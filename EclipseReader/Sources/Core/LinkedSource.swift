@@ -460,12 +460,7 @@ public struct LinkedSource: Sendable {
         }
         return nil
     }
-    static func decodeEntities(_ s: String) -> String {
-        s.replacingOccurrences(of: "&amp;", with: "&").replacingOccurrences(of: "&#039;", with: "'")
-            .replacingOccurrences(of: "&#39;", with: "'").replacingOccurrences(of: "&quot;", with: "\"")
-            .replacingOccurrences(of: "&lt;", with: "<").replacingOccurrences(of: "&gt;", with: ">")
-            .replacingOccurrences(of: "&#8211;", with: "–").replacingOccurrences(of: "&#8217;", with: "’")
-    }
+    static func decodeEntities(_ s: String) -> String { TextEntities.decode(s) }
 
     public static func detect(in html: String, base: URL) throws -> [MangaPage] {
         // Reader themes that hand the page list to a script (MangaThemesia's ts_reader, Madara's preload list).

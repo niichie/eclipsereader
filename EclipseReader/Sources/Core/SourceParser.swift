@@ -87,21 +87,5 @@ public enum ReadBerserkParser {
         entities(html.replacingOccurrences(of: #"<[^>]*>"#, with: "", options: .regularExpression))
             .split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
-    static func entities(_ string: String) -> String {
-        var output = string
-        let ns = output as NSString
-        if let re = try? NSRegularExpression(pattern: #"&#(x[0-9A-Fa-f]+|[0-9]+);"#) {
-            for m in re.matches(in: output, range: NSRange(location: 0, length: ns.length)).reversed() {
-                let code = ns.substring(with: m.range(at: 1))
-                let value = code.hasPrefix("x") ? UInt32(code.dropFirst(), radix: 16) : UInt32(code)
-                if let value, let scalar = UnicodeScalar(value), let range = Range(m.range, in: output) {
-                    output.replaceSubrange(range, with: String(scalar))
-                }
-            }
-        }
-        for (from, to) in [("&quot;", "\""), ("&#39;", "'"), ("&apos;", "'"), ("&lt;", "<"), ("&gt;", ">"), ("&nbsp;", " "), ("&amp;", "&")] {
-            output = output.replacingOccurrences(of: from, with: to)
-        }
-        return output
-    }
+    static func entities(_ string: String) -> String { TextEntities.decode(string) }
 }

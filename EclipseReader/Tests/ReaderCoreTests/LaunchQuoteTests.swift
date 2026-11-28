@@ -120,4 +120,13 @@ final class SpotlightPreferenceTests: XCTestCase {
         let tooLong = Spotlight(quote: LaunchQuote(text: rambling, who: "Manhua pick", work: "Example"), media: nil, pick: true)
         XCTAssertFalse(QuoteFeed.fitsCard(tooLong))
     }
+    func testHTMLCharacterCodesAreDecodedEverywhere() {
+        XCTAssertEqual(TextEntities.decode("A Bride&rsquo;s Story"), "A Bride’s Story")
+        XCTAssertEqual(TextEntities.decode("A Bride&amp;rsquo;s Story"), "A Bride’s Story")
+        XCTAssertEqual(TextEntities.decode("Tom &amp; Jerry &#8211; &#x2019;s &quot;hi&quot;"), "Tom & Jerry – ’s \"hi\"")
+        XCTAssertEqual(TextEntities.decode("AT&T & co"), "AT&T & co")
+        let line = QuoteFeed.synopsisLine("A Bride&rsquo;s Story tells the tale of a beautiful young bride in nineteenth-century Asia.<br><br>(Source: Yen Press)")
+        XCTAssertEqual(line, "A Bride’s Story tells the tale of a beautiful young bride in nineteenth-century Asia.")
+        XCTAssertEqual(QuoteFeed.tidy("  &ldquo;People die if they are killed.&rdquo; "), "People die if they are killed.")
+    }
 }
