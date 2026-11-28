@@ -85,7 +85,7 @@ jobs:
           body_path: .github/release-notes.md
           generate_release_notes: true
           prerelease: ${{ contains(github.ref_name, 'beta') }}
-          name: eclipsereader ${{ github.ref_name }}
+          name: EclipseReader ${{ github.ref_name }} · manga & manhwa reader for iOS
 
       - name: Upload build log on failure
         if: failure()
