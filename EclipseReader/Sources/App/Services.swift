@@ -12,7 +12,9 @@ final class NetworkWatch {
     var onChange: (() -> Void)?
     private let monitor = NWPathMonitor()
     private init() {
-        monitor.pathUpdateHandler = { path in
+        // @Sendable: the monitor calls this on its own queue. A closure written here without it
+        // would count as main-actor code, and Swift 6 stops the app when that runs off the main thread.
+        monitor.pathUpdateHandler = { @Sendable path in
             let expensive = path.isExpensive || path.isConstrained
             Task { @MainActor in NetworkWatch.shared.update(expensive) }
         }
