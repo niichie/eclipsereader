@@ -6,6 +6,10 @@
 2. Sideload it with AltStore, SideStore, Sideloadly, Signulous or your usual signing tool.
 3. Settings › About shows the version, build number and commit, so you can tell which build you're running.
 
+**Updating:** install the new version over the old one; don't delete the app first. Deleting it deletes your library. Settings › Backup & restore can also save a copy to Files or iCloud Drive.
+
+**Found a bug?** Open an issue. If the app closed by itself, open it again and look in Settings › About › Crash reports; share that report in the issue. Reports never leave your phone unless you share them.
+
 Runs on iPhone, iPad and the iPhone Duo (folded and unfolded), iOS 17 or later.
 
 ## Highlights
