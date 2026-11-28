@@ -2,7 +2,10 @@ import SwiftUI
 
 struct ReaderView: View {
     @EnvironmentObject private var library: LibraryModel
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dismiss) private var dismissPresentation
+    @Environment(\.closeReader) private var closeReader
+    /// Closes the reader however it was shown.
+    private func dismiss() { if let closeReader { closeReader() } else { dismissPresentation() } }
     @Environment(\.scenePhase) private var phase
     @State private var chapter: Chapter
     @State private var pages: [MangaPage] = []

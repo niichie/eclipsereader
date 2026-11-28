@@ -539,7 +539,10 @@ struct BookPagerView: UIViewControllerRepresentable {
 /// your font, size, spacing, margins and paper colour.
 struct BookReaderView: View {
     @EnvironmentObject private var library: LibraryModel
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dismiss) private var dismissPresentation
+    @Environment(\.closeReader) private var closeReader
+    /// Closes the reader however it was shown.
+    private func dismiss() { if let closeReader { closeReader() } else { dismissPresentation() } }
     @Environment(\.scenePhase) private var phase
     let chapter: Chapter
     @AppStorage("bookFont") private var fontRaw = BookFont.newYork.rawValue

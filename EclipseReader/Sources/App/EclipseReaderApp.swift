@@ -101,6 +101,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         var controller = scene.keyWindow?.rootViewController
         while let current = controller {
             current.setNeedsUpdateOfSupportedInterfaceOrientations()
+            // iOS 26+: the supported orientations are only a hint on resizable screens; the lock
+            // itself is requested through prefersInterfaceOrientationLocked (ReaderHostingController).
+            if #available(iOS 26.0, *) { current.setNeedsUpdateOfPrefersInterfaceOrientationLocked() }
             controller = current.presentedViewController
         }
     }

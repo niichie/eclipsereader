@@ -86,7 +86,7 @@ struct UpdatesView: View {
             .scrollContentBackground(.hidden).background(EclipseBackground())
             .navigationTitle("Updates")
             .refreshable { await model.checkForUpdates(force: true) }
-            .fullScreenCover(item: $reader) { chapter in ReaderView(chapter: chapter).environmentObject(model) }
+            .readerCover(item: $reader)
         }
     }
 }
@@ -150,7 +150,7 @@ struct HistoryView: View {
             .confirmationDialog("Clear reading history?", isPresented: $confirmClear, titleVisibility: .visible) {
                 Button("Clear history", role: .destructive) { model.clearHistory() }
             } message: { Text("Where you stopped in each chapter is forgotten. Finished chapters stay marked as read.") }
-            .fullScreenCover(item: $reader) { chapter in ReaderView(chapter: chapter).environmentObject(model) }
+            .readerCover(item: $reader)
         }
     }
     static func dayTitle(_ day: Date) -> String {

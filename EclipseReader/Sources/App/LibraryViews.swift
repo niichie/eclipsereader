@@ -40,7 +40,7 @@ struct RootView: View {
     private var phoneBar: Bool { UIDevice.current.userInterfaceIdiom == .phone }
     var body: some View {
         sections
-        .fullScreenCover(item: $model.requestedChapter) { chapter in ReaderView(chapter: chapter).environmentObject(model) }
+        .readerCover(item: $model.requestedChapter)
         .background {
             Color.clear.fullScreenCover(item: $model.incoming) { target in MangaBrowserView(start: target.url).environmentObject(model) }
         }
@@ -527,7 +527,7 @@ struct LibraryView: View {
                 model.requestedSeriesID = nil
                 openSeries = series
             }
-            .fullScreenCover(item: $reader) { chapter in ReaderView(chapter: chapter).environmentObject(model) }
+            .readerCover(item: $reader)
         }
     }
 

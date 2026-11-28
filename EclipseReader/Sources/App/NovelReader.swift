@@ -303,7 +303,10 @@ extension View {
 /// into the next chapter. Raw chapters can be translated on the device.
 struct NovelReaderView: View {
     @EnvironmentObject private var library: LibraryModel
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dismiss) private var dismissPresentation
+    @Environment(\.closeReader) private var closeReader
+    /// Closes the reader however it was shown.
+    private func dismiss() { if let closeReader { closeReader() } else { dismissPresentation() } }
     @Environment(\.scenePhase) private var phase
     @State private var chapter: Chapter
     @AppStorage("bookFont") private var fontRaw = BookFont.newYork.rawValue

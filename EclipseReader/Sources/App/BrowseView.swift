@@ -399,7 +399,7 @@ struct MangaBrowserView: View {
         .onChange(of: browser.currentURL) { _, url in
             if !editing, let host = url?.host { address = host.replacingOccurrences(of: "www.", with: "") }
         }
-        .fullScreenCover(item: $reader) { chapter in ReaderView(chapter: chapter).environmentObject(model) }
+        .readerCover(item: $reader)
         .sheet(item: $pending) { item in
             AddPreviewSheet(item: item) { readNow in
                 pending = nil
@@ -836,7 +836,7 @@ struct SeriesSheet: View {
                     }
                 }
         }
-        .fullScreenCover(item: $reader) { chapter in ReaderView(chapter: chapter).environmentObject(model) }
+        .readerCover(item: $reader)
         .preferredColorScheme(.dark)
     }
 }
