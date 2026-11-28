@@ -850,6 +850,7 @@ struct DiscoverStrip: View {
                         }
                     }
             }.buttonStyle(PressableStyle())
+            .accessibilityIdentifier("discover-\(item.id)")
             .overlay(alignment: .bottomTrailing) {
                 if !Self.isAniList(item) {
                     Button { select(item, add: true) } label: {
