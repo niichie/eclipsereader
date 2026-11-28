@@ -395,7 +395,12 @@ struct SpotlightCard: View {
                         HStack(spacing: 5) {
                             if busy { ProgressView().controlSize(.mini).tint(.black) }
                             else { Image(systemName: "book.fill") }
-                            Text(actionTitle).lineLimit(1)
+                            // The full "Read <title>" when it fits; otherwise just "Read now" (the title is
+                            // right above), rather than a title cut off mid-word.
+                            ViewThatFits(in: .horizontal) {
+                                Text(actionTitle).lineLimit(1).fixedSize()
+                                Text(owned ? "Open" : "Read now").lineLimit(1)
+                            }
                         }
                         .font(.caption.weight(.bold)).padding(.horizontal, 12).frame(height: 30)
                         .background(Eclipse.highlight, in: Capsule()).foregroundStyle(.black)
