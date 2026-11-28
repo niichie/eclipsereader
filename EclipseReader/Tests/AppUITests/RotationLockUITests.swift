@@ -13,6 +13,13 @@ final class RotationLockUITests: XCTestCase {
         defer { XCUIDevice.shared.orientation = .portrait }
         XCUIDevice.shared.orientation = .portrait
         XCTAssertTrue(app.buttons["chapterBrowser"].waitForExistence(timeout: 15))
+        // Baseline: does the library itself turn on this simulator, and how do frames report it?
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(3)
+        print("CHECK|rotation|library landscape window=\(app.windows.firstMatch.frame) app=\(app.frame) browser=\(app.buttons["chapterBrowser"].frame)")
+        XCUIDevice.shared.orientation = .portrait
+        sleep(3)
+        print("CHECK|rotation|library portrait window=\(app.windows.firstMatch.frame) app=\(app.frame) browser=\(app.buttons["chapterBrowser"].frame)")
 
         let card = app.buttons.matching(identifier: "series-Moonlit Blade").firstMatch
         for _ in 0..<8 where !(card.exists && card.isHittable) { app.swipeUp() }
@@ -40,6 +47,7 @@ final class RotationLockUITests: XCTestCase {
         func turn(_ orientation: UIDeviceOrientation) -> CGRect {
             XCUIDevice.shared.orientation = orientation
             sleep(3)
+            print("CHECK|rotation|turned \(orientation.rawValue): window=\(app.windows.firstMatch.frame) close=\(close.frame) lock=\(lock.frame)")
             return app.windows.firstMatch.frame
         }
         sleep(1)
