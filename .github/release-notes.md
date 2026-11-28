@@ -1,4 +1,4 @@
-**Vibe coded with Claude.** The code was written by AI (Anthropic's Claude) and tested by a human on a real phone. Expect rough edges, and please report bugs in Issues.
+**Vibe coded with Claude and Codex.** The code was written by AI (Anthropic's Claude and OpenAI's Codex) and tested by a human on a real phone. Expect rough edges, and please report bugs in Issues.
 
 ## Install
 
