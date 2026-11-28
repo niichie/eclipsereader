@@ -17,9 +17,11 @@ final class RotationLockUITests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         sleep(3)
         print("CHECK|rotation|library landscape window=\(app.windows.firstMatch.frame) app=\(app.frame) browser=\(app.buttons["chapterBrowser"].frame)")
+        let turnedLibrary = app.windows.firstMatch.frame
         XCUIDevice.shared.orientation = .portrait
         sleep(3)
         print("CHECK|rotation|library portrait window=\(app.windows.firstMatch.frame) app=\(app.frame) browser=\(app.buttons["chapterBrowser"].frame)")
+        let rotates = turnedLibrary.width > turnedLibrary.height
 
         let card = app.buttons.matching(identifier: "series-Moonlit Blade").firstMatch
         for _ in 0..<8 where !(card.exists && card.isHittable) { app.swipeUp() }
@@ -53,6 +55,16 @@ final class RotationLockUITests: XCTestCase {
         sleep(1)
         print("CHECK|rotation|portrait \(app.windows.firstMatch.frame) lock=\(lock.label)")
 
+        // Some simulators (the Duo's front screen) don't turn apps at all; then only check that
+        // the button switches the lock on and off.
+        guard rotates else {
+            lock.tap(); sleep(1)
+            XCTAssertEqual(lock.label, "Unlock rotation")
+            controls(); lock.tap(); sleep(1)
+            XCTAssertEqual(lock.label, "Lock rotation")
+            print("CHECK|rotation|this simulator doesn't turn apps; checked the button only")
+            return
+        }
         // Unlocked first: the reader follows the phone.
         let free = turn(.landscapeLeft)
         print("CHECK|rotation|unlocked, turned: \(free)")
