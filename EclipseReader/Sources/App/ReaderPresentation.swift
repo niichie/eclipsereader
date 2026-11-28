@@ -82,7 +82,11 @@ private struct ReaderPresenter: UIViewControllerRepresentable {
         coordinator.pending = true
         DispatchQueue.main.async {
             guard self.chapter?.id == chapter.id else { coordinator.pending = false; return }
-            guard let window = anchor.view.window, var top = window.rootViewController else {
+            // The anchor may be off screen (a series page pushed over the library takes the
+            // library out of the window), so present from the app's window, not the anchor's.
+            let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
+            guard let window = anchor.view.window ?? scene?.keyWindow ?? scene?.windows.first, var top = window.rootViewController else {
                 if attempt < 20 {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
                         coordinator.pending = false
