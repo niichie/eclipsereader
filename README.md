@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/niichie/eclipsereader-0.1/actions/workflows/main.yml"><img src="https://github.com/niichie/eclipsereader-0.1/actions/workflows/main.yml/badge.svg" alt="Build"></a>
+  <a href="https://github.com/niichie/eclipsereader/actions/workflows/main.yml"><img src="https://github.com/niichie/eclipsereader/actions/workflows/main.yml/badge.svg" alt="Build"></a>
   <img src="https://img.shields.io/badge/iOS-17%2B-8a4dee" alt="iOS 17+">
   <img src="https://img.shields.io/badge/Swift-6-ffcc33" alt="Swift 6">
   <img src="https://img.shields.io/badge/devices-iPhone%20·%20iPad%20·%20Duo-222" alt="Devices">
@@ -83,8 +83,8 @@ Off unless you turn it on in the setup or Settings › Library (adding a book fi
 
 ## Install (sideload)
 
-1. Download `EclipseReader-unsigned.ipa` from the newest **[release](https://github.com/niichie/eclipsereader-0.1/releases)**,
-   or from the newest green **[Actions](https://github.com/niichie/eclipsereader-0.1/actions)** run (artifact **EclipseReader-unsigned-IPA**).
+1. Download `EclipseReader-unsigned.ipa` from the newest **[release](https://github.com/niichie/eclipsereader/releases)**,
+   or from the newest green **[Actions](https://github.com/niichie/eclipsereader/actions)** run (artifact **EclipseReader-unsigned-IPA**).
 2. Install it with AltStore, SideStore, Sideloadly, Signulous or your usual signing tool.
 3. Settings › About shows the version, build number and commit (for example `1.0.0 (140 · 5eddbf7)`), so you can tell which build you're running.
 

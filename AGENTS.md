@@ -4,7 +4,7 @@ Sideload-only iOS reader for manga, manhwa, manhua, webtoons and comics first. L
 It runs on iPhone, iPad and the iPhone Duo (folded and unfolded). The model is Mihon: the app ships no piracy sources, and people bring their own.
 The owner wants autonomous work with no regressions: verify everything in CI before calling it done.
 
-Repo: `niichie/eclipsereader-0.1`. The app lives in `EclipseReader/`.
+Repo: `niichie/eclipsereader`. The app lives in `EclipseReader/`.
 
 ## How to build and verify
 
@@ -18,9 +18,9 @@ There is no local toolchain assumption. Everything is checked through GitHub Act
 
 Useful commands. GraphQL is blocked in some sandboxes, so use REST:
 ```sh
-gh api repos/niichie/eclipsereader-0.1/actions/workflows/probe.yml/dispatches -f ref=main -f "inputs[filter]=testNovelSources"
-gh api repos/niichie/eclipsereader-0.1/actions/workflows/device-checks.yml/dispatches -f ref=main -f "inputs[only]=EclipseReaderAppTests/NovelAndSourceChecks"
-gh api repos/niichie/eclipsereader-0.1/actions/jobs/<JOB_ID>/logs | grep -E "CHECK\||PROBE\||error: |Test Case"
+gh api repos/niichie/eclipsereader/actions/workflows/probe.yml/dispatches -f ref=main -f "inputs[filter]=testNovelSources"
+gh api repos/niichie/eclipsereader/actions/workflows/device-checks.yml/dispatches -f ref=main -f "inputs[only]=EclipseReaderAppTests/NovelAndSourceChecks"
+gh api repos/niichie/eclipsereader/actions/jobs/<JOB_ID>/logs | grep -E "CHECK\||PROBE\||error: |Test Case"
 ```
 Artifacts can't always be downloaded from sandboxes, so read job logs instead.
 

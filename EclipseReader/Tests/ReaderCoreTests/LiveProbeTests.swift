@@ -283,12 +283,12 @@ final class LiveProbeTests: XCTestCase {
         if let (data, response) = try? await URLSession.shared.data(for: token) {
             dump("mangadex token", "\((response as? HTTPURLResponse)?.statusCode ?? 0) \(String(data: data, encoding: .utf8)?.prefix(400) ?? "")")
         }
-        let (ms, _, me) = await body("https://api.mangadex.org/user/follows/manga?limit=1", ua: "EclipseReader/1.0 (iOS; +https://github.com/niichie/eclipsereader-0.1)", accept: "application/json")
+        let (ms, _, me) = await body("https://api.mangadex.org/user/follows/manga?limit=1", ua: "EclipseReader/1.0 (iOS; +https://github.com/niichie/eclipsereader)", accept: "application/json")
         dump("mangadex follows anon", "\(ms) \(me.prefix(300))")
     }
 
     func testNovelDiagnostics2() async {
-        let app = "EclipseReader/1.0 (iOS; +https://github.com/niichie/eclipsereader-0.1)"
+        let app = "EclipseReader/1.0 (iOS; +https://github.com/niichie/eclipsereader)"
         for (label, ua) in [("iphone", "iphone"), ("app", app), ("desktop", "desktop")] as [(String, String)] {
             let (status, _, text) = await body("https://www.royalroad.com/fiction/21220/mother-of-learning/chapter/301781/2-lifes-little-problems", ua: ua)
             dump("rr chapter ua=\(label)", "\(status) \(LinkedSource.title(in: text) ?? "-") " + around(text, "chapter-inner|chapter-content", before: 50, after: 500))
@@ -334,7 +334,7 @@ final class LiveProbeTests: XCTestCase {
     }
 
     func testNovelDiagnostics3() async {
-        let app = "EclipseReader/1.0 (iOS; +https://github.com/niichie/eclipsereader-0.1)"
+        let app = "EclipseReader/1.0 (iOS; +https://github.com/niichie/eclipsereader)"
         for slug in ["martial-world", "ready-set-apocalypse", "beyond-the-zenith"] {
             let (status, _, novel) = await body("https://www.wuxiaworld.com/novel/\(slug)", ua: "desktop")
             dump("ww \(slug)", "\(status) " + links(novel, "^/novel/\(slug)/", limit: 6))
@@ -429,7 +429,7 @@ final class LiveProbeTests: XCTestCase {
     }
 
     func testDiagnostics() async {
-        for (label, ua) in [("iphone", "iphone"), ("app", "EclipseReader/1.0 (iOS; +https://github.com/niichie/eclipsereader-0.1)"), ("none", nil)] as [(String, String?)] {
+        for (label, ua) in [("iphone", "iphone"), ("app", "EclipseReader/1.0 (iOS; +https://github.com/niichie/eclipsereader)"), ("none", nil)] as [(String, String?)] {
             let (status, type, text) = await body("https://api.mangadex.org/manga?limit=1&title=chainsaw", ua: ua, accept: "application/json")
             dump("mangadex ua=\(label)", "\(status) \(type) :: \(text.prefix(500))")
         }
