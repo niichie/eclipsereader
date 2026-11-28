@@ -42,6 +42,20 @@ final class LibraryUITests: XCTestCase {
             XCTAssertTrue(["Page 2 of 8", "Page 3 of 8"].contains(landed))
             device.orientation = .portrait
             XCTAssertEqual(counter.label, landed)
+            // After turning the phone, reading on must keep going forward: no snapping back to
+            // the page that was showing when the phone turned.
+            sleep(2)
+            let portraitWindow = app.windows.firstMatch.frame
+            let pFrom = center.withOffset(CGVector(dx: portraitWindow.width * 0.28, dy: 0))
+            let pTo = center.withOffset(CGVector(dx: -portraitWindow.width * 0.28, dy: 0))
+            func pageNumber() -> Int { Int(counter.label.split(separator: " ").dropFirst().first ?? "0") ?? 0 }
+            let before = pageNumber()
+            for _ in 0..<2 { pTo.press(forDuration: 0.03, thenDragTo: pFrom); sleep(1) }
+            let after = pageNumber()
+            sleep(3)
+            print("CHECK|rotate|\(style) after rotation: \(before) -> \(after) -> \(pageNumber())")
+            XCTAssertGreaterThan(after, before, "Swiping after turning the phone didn't move forward")
+            XCTAssertEqual(pageNumber(), after, "The reader jumped back after turning the phone")
             let snapshot = XCTAttachment(screenshot: app.screenshot())
             snapshot.name = "Reader after rotation \(style)"
             snapshot.lifetime = .keepAlways

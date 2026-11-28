@@ -17,7 +17,11 @@ final class ReaderContainerController: UIViewController, UIPageViewControllerDat
     private var restoredViewports: [String: ZoomPageView.Viewport] = [:]
     private var configurationKey = ""
     private var ratios: [Int: Double] = [:]
-    private var turning = false
+    /// A page turn is animating. Set when one starts and cleared when it lands; a turn that never
+    /// reports back (its pager was replaced mid-turn, for example by turning the phone) is treated
+    /// as over after a moment, so it can't hold a stale page that later snaps the reader back.
+    private var turning = false { didSet { turningSince = turning ? Date() : nil } }
+    private var turningSince: Date?
     private var rebuilding = false
     private var pendingUpdate: ((Int) -> Void)?
     private var lastViewport = CGSize.zero
@@ -35,6 +39,9 @@ final class ReaderContainerController: UIViewController, UIPageViewControllerDat
         let key = "\(chapter.id)|\(preferences.mode)|\(preferences.transition)|\(preferences.direction)|\(preferences.advanceOnLeftSwipe)|\(preferences.fit)|\(preferences.doubleTapZoom)|\(preferences.trimMargins ?? true)|\(preferences.quality?.rawValue ?? "auto")|\(preferences.verticalGap ?? false)|\(preferences.enhance ?? true)|\(preferences.guided ?? false)|\(groups.map(\.indices))"
         // Freeze the presented data source until UIKit completes the interactive turn.
         // A late image size or a resize can otherwise change group indices mid-gesture.
+        if turning, let since = turningSince, Date().timeIntervalSince(since) > 1.5 {
+            turning = false; pendingUpdate = nil
+        }
         if turning {
             let requestedPage = page != current || self.chapter?.id != chapter.id ? page : nil
             pendingUpdate = { [weak self] landed in
@@ -100,6 +107,9 @@ final class ReaderContainerController: UIViewController, UIPageViewControllerDat
     }
     private func rebuild() {
         defer { prefetchAhead() }
+        // The old pager is going away: a turn it had in flight will never report back.
+        turning = false
+        pendingUpdate = nil
         stopAutoScroll(notify: true)
         rebuilding = true
         defer { rebuilding = false }
