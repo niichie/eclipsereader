@@ -34,29 +34,40 @@ final class RotationLockUITests: XCTestCase {
         }
         XCTAssertTrue(opened, "The reader didn't open from the series page")
         XCTAssertTrue(lock.exists)
+        func controls() {
+            if !lock.isHittable { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(1) }
+        }
+        func turn(_ orientation: UIDeviceOrientation) -> CGRect {
+            XCUIDevice.shared.orientation = orientation
+            sleep(3)
+            return app.windows.firstMatch.frame
+        }
         sleep(1)
-        let portrait = app.windows.firstMatch.frame
-        print("CHECK|rotation|portrait window \(portrait)")
+        print("CHECK|rotation|portrait \(app.windows.firstMatch.frame) lock=\(lock.label)")
+
+        // Unlocked first: the reader follows the phone.
+        let free = turn(.landscapeLeft)
+        print("CHECK|rotation|unlocked, turned: \(free)")
+        XCTAssertGreaterThan(free.width, free.height, "The reader didn't turn with rotation unlocked")
+        _ = turn(.portrait)
 
         // Locked: turning the phone leaves the reader as it was.
+        controls()
         lock.tap()
         sleep(1)
-        XCUIDevice.shared.orientation = .landscapeLeft
-        sleep(3)
-        let locked = app.windows.firstMatch.frame
-        print("CHECK|rotation|locked after turning \(locked)")
+        print("CHECK|rotation|after tapping lock=\(lock.label)")
+        let locked = turn(.landscapeLeft)
+        print("CHECK|rotation|locked, turned: \(locked)")
         XCTAssertGreaterThan(locked.height, locked.width, "The reader turned to landscape while rotation was locked")
 
-        // Unlocked: the reader follows the phone again.
-        XCUIDevice.shared.orientation = .portrait
-        sleep(2)
-        if !lock.isHittable { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(1) }
+        // Unlocked again: it follows the phone again.
+        _ = turn(.portrait)
+        controls()
         lock.tap()
         sleep(1)
-        XCUIDevice.shared.orientation = .landscapeLeft
-        sleep(3)
-        let free = app.windows.firstMatch.frame
-        print("CHECK|rotation|unlocked after turning \(free)")
-        XCTAssertGreaterThan(free.width, free.height, "The reader didn't turn after rotation was unlocked")
+        print("CHECK|rotation|after tapping again lock=\(lock.label)")
+        let again = turn(.landscapeLeft)
+        print("CHECK|rotation|unlocked again, turned: \(again)")
+        XCTAssertGreaterThan(again.width, again.height, "The reader didn't turn after rotation was unlocked")
     }
 }
