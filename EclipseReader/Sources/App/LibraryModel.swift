@@ -1136,6 +1136,7 @@ final class LibraryModel: ObservableObject {
     /// Hook for tracking services when a chapter is finished.
     private func finishedChapter(_ chapter: Chapter) {
         Task { await AniList.chapterFinished(chapter, model: self) }
+        Task { await MyAnimeList.chapterFinished(chapter, model: self) }
     }
 
     // MARK: Reading stats

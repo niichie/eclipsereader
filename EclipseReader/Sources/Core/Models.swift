@@ -313,6 +313,9 @@ public struct LibraryState: Codable, Sendable {
     public var aniListLinks: [String: Int]?
     public var aniListToken: String?
     public var aniListUser: String?
+    /// MyAnimeList: linked manga per series and the signed-in name (the sign-in itself is in the Keychain).
+    public var malLinks: [String: Int]?
+    public var malUser: String?
     /// History shows only reading after this moment (set by "Clear history").
     public var historyCleared: Date?
     public var hiddenHistoryDates: [String: Date]?

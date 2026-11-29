@@ -1295,7 +1295,8 @@ struct SettingsView: View {
                         SettingsRow(title: "Reading stats", detail: "Time read, streaks, chapters finished", symbol: "chart.bar.fill", tint: .green)
                     }
                     NavigationLink { TrackingSettingsPage() } label: {
-                        SettingsRow(title: "Tracking", detail: model.state.aniListUser.map { "AniList · \($0)" } ?? "Sync progress to AniList",
+                        SettingsRow(title: "Tracking", detail: [model.state.aniListUser.map { "AniList · \($0)" }, model.state.malUser.map { "MAL · \($0)" }]
+                                        .compactMap { $0 }.joined(separator: ", ").nilIfEmpty ?? "Sync progress to AniList or MyAnimeList",
                                     symbol: "arrow.triangle.2.circlepath.circle.fill", tint: .cyan)
                     }
                     NavigationLink { BackupSettingsPage() } label: {
@@ -2389,7 +2390,7 @@ struct SeriesView: View {
                             }
                             if series.kind != .book {
                                 Button { tracking = true } label: {
-                                    Label(AniList.linkedID(series, model: model) == nil ? "Track on AniList…" : "AniList tracking…",
+                                    Label(TrackerKind.linkedNames(series, model: model).map { "Tracking: \($0)" } ?? "Track on AniList or MAL…",
                                           systemImage: "arrow.triangle.2.circlepath")
                                 }
                             }

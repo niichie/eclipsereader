@@ -4,15 +4,15 @@ import AuthenticationServices
 
 /// The AniList sign-in token, kept in the iOS Keychain (never in backups or the library file).
 enum TokenVault {
-    private static let service = "com.personal.eclipse.reader.anilist"
-    static func read() -> String? {
+    static let service = "com.personal.eclipse.reader.anilist"
+    static func read(service: String = service) -> String? {
         let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
                                     kSecReturnData as String: true, kSecMatchLimit as String: kSecMatchLimitOne]
         var item: CFTypeRef?
         guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess, let data = item as? Data else { return nil }
         return String(data: data, encoding: .utf8)
     }
-    static func write(_ token: String?) {
+    static func write(_ token: String?, service: String = service) {
         let match: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service]
         SecItemDelete(match as CFDictionary)
         guard let token, let data = token.data(using: .utf8) else { return }
@@ -117,6 +117,7 @@ struct TrackingSettingsPage: View {
     @State private var signedIn = AniList.signedIn
     var body: some View {
         Form {
+            MyAnimeListSettingsSection()
             Section {
                 if signedIn, let user = model.state.aniListUser {
                     LabeledContent("Signed in as", value: user)
@@ -182,10 +183,36 @@ struct TrackingSettingsPage: View {
 
 // MARK: - Link a series
 
+/// Which list a series is linked to.
+enum TrackerKind: String, CaseIterable, Identifiable {
+    case aniList, myAnimeList
+    var id: String { rawValue }
+    var name: String { self == .aniList ? "AniList" : "MyAnimeList" }
+    @MainActor var signedIn: Bool { self == .aniList ? AniList.signedIn : MyAnimeList.signedIn }
+    @MainActor func linkedID(_ series: MangaSeries, model: LibraryModel) -> Int? {
+        self == .aniList ? AniList.linkedID(series, model: model) : MyAnimeList.linkedID(series, model: model)
+    }
+    @MainActor func link(_ series: MangaSeries, to media: AniListMedia?, model: LibraryModel) {
+        if self == .aniList { AniList.link(series, to: media, model: model) } else { MyAnimeList.link(series, to: media, model: model) }
+    }
+    @MainActor func search(_ title: String) async throws -> [AniListMedia] {
+        self == .aniList ? try await AniList.search(title) : try await MyAnimeList.search(title)
+    }
+    @MainActor func sync(_ series: MangaSeries, model: LibraryModel) async throws -> Int? {
+        self == .aniList ? try await AniList.sync(series, model: model) : try await MyAnimeList.sync(series, model: model)
+    }
+    /// "AniList, MyAnimeList" for the series menu, or nil when it isn't tracked anywhere.
+    @MainActor static func linkedNames(_ series: MangaSeries, model: LibraryModel) -> String? {
+        let names = allCases.filter { $0.linkedID(series, model: model) != nil }.map(\.name)
+        return names.isEmpty ? nil : names.joined(separator: ", ")
+    }
+}
+
 struct AniListLinkSheet: View {
     @EnvironmentObject private var model: LibraryModel
     @Environment(\.dismiss) private var dismiss
     let series: MangaSeries
+    @State private var kind: TrackerKind = MyAnimeList.signedIn && !AniList.signedIn ? .myAnimeList : .aniList
     @State private var query = ""
     @State private var results: [AniListMedia] = []
     @State private var loading = false
@@ -193,28 +220,34 @@ struct AniListLinkSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                if !AniList.signedIn {
-                    Text("Sign in to AniList in Settings › Tracking to keep your list up to date.").foregroundStyle(.secondary)
+                Picker("List", selection: $kind) {
+                    ForEach(TrackerKind.allCases) { kind in Text(kind.name).tag(kind) }
                 }
-                if let linked = AniList.linkedID(series, model: model) {
+                .pickerStyle(.segmented).listRowBackground(Color.clear)
+                .onChange(of: kind) { results = []; message = nil; Task { await run() } }
+                if !kind.signedIn {
+                    Text("Sign in to \(kind.name) in Settings › Tracking to keep your list up to date.").foregroundStyle(.secondary)
+                }
+                if let linked = kind.linkedID(series, model: model) {
                     Section {
-                        Label("Linked to AniList #\(linked)", systemImage: "link")
+                        Label("Linked to \(kind.name) #\(linked)", systemImage: "link")
                         Button("Sync progress now") {
                             Task {
-                                do { message = try await AniList.sync(series, model: model).map { "AniList progress: \($0)" } ?? "Nothing finished yet." }
+                                do { message = try await kind.sync(series, model: model).map { "\(kind.name) progress: \($0)" } ?? "Nothing finished yet." }
                                 catch { message = error.localizedDescription }
                             }
                         }
-                        Button("Unlink", role: .destructive) { AniList.link(series, to: nil, model: model) }
+                        Button("Unlink", role: .destructive) { kind.link(series, to: nil, model: model) }
                     }
                 }
                 if let message { Text(message).font(.footnote).foregroundStyle(.secondary) }
-                Section(results.isEmpty ? "" : "Pick the matching manga") {
+                Section(results.isEmpty ? "" : "Pick the matching manga on \(kind.name)") {
                     if loading { HStack { Spacer(); ProgressView(); Spacer() } }
                     ForEach(results) { media in
                         Button {
-                            AniList.link(series, to: media, model: model)
-                            Task { _ = try? await AniList.sync(series, model: model) }
+                            let kind = kind
+                            kind.link(series, to: media, model: model)
+                            Task { _ = try? await kind.sync(series, model: model) }
                             dismiss()
                         } label: {
                             HStack(spacing: 12) {
@@ -228,7 +261,7 @@ struct AniListLinkSheet: View {
                                         .font(.caption).foregroundStyle(.secondary)
                                 }
                                 Spacer()
-                                if AniList.linkedID(series, model: model) == media.id {
+                                if kind.linkedID(series, model: model) == media.id {
                                     Image(systemName: "checkmark").foregroundStyle(Eclipse.highlight)
                                 }
                             }
@@ -236,9 +269,9 @@ struct AniListLinkSheet: View {
                     }
                 }
             }
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search AniList")
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search \(kind.name)")
             .onSubmit(of: .search) { Task { await run() } }
-            .navigationTitle("Track on AniList")
+            .navigationTitle("Tracking")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
             .task { if query.isEmpty { query = series.title; await run() } }
@@ -249,6 +282,6 @@ struct AniListLinkSheet: View {
         guard !term.isEmpty else { return }
         loading = true; message = nil
         defer { loading = false }
-        do { results = try await AniList.search(term) } catch { message = error.localizedDescription }
+        do { results = try await kind.search(term) } catch { message = error.localizedDescription }
     }
 }
