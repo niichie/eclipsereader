@@ -672,6 +672,41 @@ extension ZoomPageView: UIContextMenuInteractionDelegate {
             return UIMenu(children: actions)
         }
     }
+    // The lifted page is a snapshot of this view alone, above the reader's warm filter and dimming
+    // (they're drawn over the whole reader), so it would show the page untinted. Draw them into it.
+    func contextMenuInteraction(_ interaction: UIContextMenuInteraction, configuration: UIContextMenuConfiguration,
+                                highlightPreviewForItemWithIdentifier identifier: any NSCopying) -> UITargetedPreview? {
+        tintedPreview()
+    }
+    func contextMenuInteraction(_ interaction: UIContextMenuInteraction, configuration: UIContextMenuConfiguration,
+                                dismissalPreviewForItemWithIdentifier identifier: any NSCopying) -> UITargetedPreview? {
+        tintedPreview()
+    }
+    private func tintedPreview() -> UITargetedPreview? {
+        let warmth = ReaderTint.warmth, dimming = ReaderTint.dimming
+        guard warmth > 0 || dimming > 0, window != nil, scroll.bounds.width > 1, scroll.bounds.height > 1 else { return nil }
+        let bounds = scroll.bounds
+        let picture = UIGraphicsImageRenderer(bounds: CGRect(origin: .zero, size: bounds.size)).image { context in
+            scroll.drawHierarchy(in: CGRect(origin: .zero, size: bounds.size), afterScreenUpdates: false)
+            let area = CGRect(origin: .zero, size: bounds.size)
+            if warmth > 0 {
+                context.cgContext.setBlendMode(.multiply)
+                UIColor(red: 1.0, green: 0.62, blue: 0.32, alpha: warmth).setFill()
+                context.fill(area)
+            }
+            if dimming > 0 {
+                context.cgContext.setBlendMode(.normal)
+                UIColor(white: 0, alpha: dimming).setFill()
+                context.fill(area)
+            }
+        }
+        let view = UIImageView(image: picture)
+        view.frame = CGRect(origin: .zero, size: bounds.size)
+        let parameters = UIPreviewParameters()
+        parameters.backgroundColor = .clear
+        let center = convert(CGPoint(x: bounds.midX, y: bounds.midY), from: scroll)
+        return UITargetedPreview(view: view, parameters: parameters, target: UIPreviewTarget(container: self, center: center))
+    }
     private func present(_ controller: UIViewController) {
         var top = window?.rootViewController
         while let next = top?.presentedViewController { top = next }

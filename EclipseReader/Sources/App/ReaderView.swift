@@ -133,7 +133,9 @@ struct ReaderView: View {
                             })
                     }
                     Color(red: 1.0, green: 0.62, blue: 0.32).opacity(warmth).blendMode(.multiply).allowsHitTesting(false)
+                        .onChange(of: warmth, initial: true) { _, value in ReaderTint.warmth = value }
                     Color.black.opacity(dimming).allowsHitTesting(false)
+                        .onChange(of: dimming, initial: true) { _, value in ReaderTint.dimming = value }
                     if translator.active && !pages.isEmpty {
                         GeometryReader { area in
                             TranslationOverlay(model: translator, size: area.size)
