@@ -106,7 +106,7 @@ struct ReaderView: View {
             let showBars = controls || failure != nil || loading
             ZStack {
                 ZStack {
-                    Color.black
+                    Color(uiColor: (library.preferences.backdrop ?? .black).uiColor)
                     if loading {
                         VStack(spacing: 14) {
                             EclipseMark(size: 44).symbolEffectPulse()
@@ -318,7 +318,7 @@ struct ReaderView: View {
                     }
                     Button("Keep reading", role: .cancel) {}
                 }
-        }.background(.black)
+        }.background(Color(uiColor: (library.preferences.backdrop ?? .black).uiColor))
     }
     private var seriesTitle: String? {
         library.series(id: library.seriesID(for: chapter))?.title

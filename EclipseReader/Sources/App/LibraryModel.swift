@@ -772,7 +772,8 @@ final class LibraryModel: ObservableObject {
         foundThisCheck = [:]
         if state.showsBerserk == true { await refresh() }
         // Series you're reading first, so a short background window covers what matters most.
-        let order = libraryMembers.filter { $0.isOnline && ($0.kind != .novel || Features.novelsOn) }
+        let skipped = state.skipUpdates ?? []
+        let order = libraryMembers.filter { $0.isOnline && ($0.kind != .novel || Features.novelsOn) && !skipped.contains($0.id) }
             .sorted { (lastRead($0) ?? .distantPast) > (lastRead($1) ?? .distantPast) }
         for series in order {
             try? await update(series)
@@ -959,6 +960,21 @@ final class LibraryModel: ObservableObject {
 
     // MARK: Favourites and bookmarks
 
+    func skipsUpdates(_ series: MangaSeries) -> Bool { state.skipUpdates?.contains(series.id) == true }
+    func setSkipsUpdates(_ skip: Bool, _ series: MangaSeries) {
+        var set = state.skipUpdates ?? []
+        if skip { set.insert(series.id) } else { set.remove(series.id) }
+        state.skipUpdates = set
+        save()
+    }
+    func note(for series: MangaSeries) -> String? { state.seriesNotes?[series.id].flatMap { $0.isEmpty ? nil : $0 } }
+    func setNote(_ text: String, for series: MangaSeries) {
+        let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        var notes = state.seriesNotes ?? [:]
+        notes[series.id] = clean.isEmpty ? nil : String(clean.prefix(2000))
+        state.seriesNotes = notes
+        save()
+    }
     func isFavorite(_ series: MangaSeries) -> Bool { state.favorites?.contains(series.id) == true }
     func toggleFavorite(_ series: MangaSeries) {
         var list = state.favorites ?? []

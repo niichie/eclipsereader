@@ -1593,6 +1593,13 @@ struct DownloadSettingsPage: View {
             let index = model.chapterIndex
             if !model.downloads.isEmpty {
                 Section("Queue") {
+                    let failed = model.downloads.compactMap { id, state -> Chapter? in
+                        guard case .failed = state else { return nil }
+                        return index[id]?.1
+                    }
+                    if failed.count > 1 {
+                        Button { model.download(failed) } label: { Label("Retry all \(failed.count) failed", systemImage: "arrow.clockwise") }
+                    }
                     ForEach(model.downloads.keys.sorted(), id: \.self) { id in
                         if let entry = index[id], let state = model.downloads[id] {
                             let series = entry.0, chapter = entry.1
@@ -1886,6 +1893,9 @@ struct ReaderPreferencesForm: View {
         Section("Pages") {
             Picker("Page size", selection: $preferences.fit) {
                 ForEach(PageFit.allCases, id: \.self) { Text($0.title) }
+            }
+            Picker("Background", selection: Binding(get: { preferences.backdrop ?? .black }, set: { preferences.backdrop = $0 })) {
+                ForEach(ReaderBackdrop.allCases, id: \.self) { Text($0.title) }
             }
             Toggle("Two-page spreads in landscape", isOn: $preferences.landscapeSpreads)
             Toggle("Keep wide artwork on one page", isOn: $preferences.detectWidePages)
@@ -2193,6 +2203,8 @@ struct SeriesView: View {
     @State private var similar = false
     @State private var migrating = false
     @State private var tracking = false
+    @State private var noting = false
+    @State private var noteText = ""
     /// The chapter list has been fetched at least once since this page opened (or earlier this session).
     @State private var checked = false
     @FocusState private var searchFocused: Bool
@@ -2230,6 +2242,13 @@ struct SeriesView: View {
                     if builtIn, let error = model.error {
                         SourceNotice(message: error) { Task { await model.refresh() } }
                             .listRowBackground(Color.clear)
+                    }
+                    if let note = model.note(for: series) {
+                        Button { noteText = note; noting = true } label: {
+                            Label { Text(note).font(.subheadline).foregroundStyle(.primary).multilineTextAlignment(.leading) }
+                                icon: { Image(systemName: "note.text").foregroundStyle(Eclipse.highlight) }
+                        }
+                        .accessibilityHint("Edit your note")
                     }
                 }
                 Section {
@@ -2369,6 +2388,15 @@ struct SeriesView: View {
                             }
                         }
                         Section {
+                            Button { noteText = model.note(for: series) ?? ""; noting = true } label: {
+                                Label(model.note(for: series) == nil ? "Add a note…" : "Edit note…", systemImage: "note.text")
+                            }
+                            if series.isOnline && !builtIn {
+                                Button { model.setSkipsUpdates(!model.skipsUpdates(series), series) } label: {
+                                    Label(model.skipsUpdates(series) ? "Check for new chapters again" : "Don't check for new chapters",
+                                          systemImage: model.skipsUpdates(series) ? "bell" : "bell.slash")
+                                }
+                            }
                             Button { pickingCover = true } label: { Label("Change cover…", systemImage: "photo") }
                             Button { model.toggleFavorite(series) } label: {
                                 Label(model.isFavorite(series) ? "Remove from favourites" : "Add to favourites", systemImage: model.isFavorite(series) ? "star.slash" : "star")
@@ -2422,6 +2450,12 @@ struct SeriesView: View {
                 Button("Save") { model.rename(series, to: newTitle) }
                 Button("Cancel", role: .cancel) {}
             }
+            .alert("Note", isPresented: $noting) {
+                TextField("Your note on this series", text: $noteText, axis: .vertical)
+                Button("Save") { model.setNote(noteText, for: series) }
+                if model.note(for: series) != nil { Button("Delete note", role: .destructive) { model.setNote("", for: series) } }
+                Button("Cancel", role: .cancel) {}
+            } message: { Text("Only on this device and in your backups.") }
             .onChange(of: message) { _, text in
                 guard text != nil else { return }
                 Task { try? await Task.sleep(for: .seconds(4)); withAnimation { message = nil } }
@@ -2595,6 +2629,12 @@ struct SeriesHeader: View {
                             let start = resume.flatMap { series.chapters.firstIndex(of: $0) } ?? 0
                             model.download(Array(series.chapters.dropFirst(start).prefix(5)))
                         } label: { Label("Next 5 chapters", systemImage: "arrow.down.circle") }
+                        ForEach([10, 25], id: \.self) { count in
+                            Button {
+                                let start = resume.flatMap { series.chapters.firstIndex(of: $0) } ?? 0
+                                model.download(Array(series.chapters.dropFirst(start).prefix(count)))
+                            } label: { Label("Next \(count) chapters", systemImage: "arrow.down.circle") }
+                        }
                         Button {
                             model.download(series.chapters.filter { model.state.progress[$0.id]?.completed != true })
                         } label: { Label("All unread", systemImage: "arrow.down.circle.dotted") }

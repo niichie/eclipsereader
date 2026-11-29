@@ -25,7 +25,7 @@ final class ReaderContainerController: UIViewController, UIPageViewControllerDat
     private var rebuilding = false
     private var pendingUpdate: ((Int) -> Void)?
     private var lastViewport = CGSize.zero
-    override func loadView() { view = UIView(); view.backgroundColor = .black }
+    override func loadView() { view = UIView(); view.backgroundColor = ReaderBackdrop.current }
     /// Guided view: the next or previous panel on the page showing now. False means turn the page.
     func stepPanel(forward: Bool) -> Bool {
         guard !turning, let displayed = pager?.viewControllers?.first as? PageCanvasController else { return false }
@@ -127,7 +127,7 @@ final class ReaderContainerController: UIViewController, UIPageViewControllerDat
             layout.minimumLineSpacing = (preferences.verticalGap ?? false) ? 6 : 0; layout.minimumInteritemSpacing = 0
             layout.sectionInset = .zero
             let list = UICollectionView(frame: view.bounds, collectionViewLayout: layout)
-            list.backgroundColor = .black; list.dataSource = self; list.delegate = self
+            list.backgroundColor = ReaderBackdrop.current; list.dataSource = self; list.delegate = self
             list.contentInsetAdjustmentBehavior = .never
             list.register(VerticalPageCell.self, forCellWithReuseIdentifier: "page")
             list.autoresizingMask = [.flexibleWidth, .flexibleHeight]; view.addSubview(list); collection = list
@@ -319,7 +319,7 @@ private final class VerticalPageCell: UICollectionViewCell {
     override init(frame: CGRect) {
         super.init(frame: frame); contentView.addSubview(canvas)
         clipsToBounds = true; contentView.clipsToBounds = true
-        backgroundColor = .black; canvas.seamless = true
+        backgroundColor = ReaderBackdrop.current; canvas.seamless = true
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) is unsupported") }
     override func layoutSubviews() { super.layoutSubviews(); canvas.frame = contentView.bounds }

@@ -55,6 +55,17 @@ public enum PageFit: String, Codable, CaseIterable, Sendable {
     case screen, width
     public var title: String { self == .screen ? "Fit entire page" : "Fit width" }
 }
+/// What shows around and between pages.
+public enum ReaderBackdrop: String, Codable, CaseIterable, Sendable {
+    case black, grey, white
+    public var title: String {
+        switch self {
+        case .black: "Black"
+        case .grey: "Dark grey"
+        case .white: "White (matches paper)"
+        }
+    }
+}
 public enum PageTransition: String, Codable, CaseIterable, Sendable {
     case curl, slide
     public var title: String { self == .curl ? "Paper curl" : "Slide" }
@@ -246,6 +257,8 @@ public struct ReaderPreferences: Codable, Equatable, Sendable {
     public var splitSpreads: Bool?
     /// Guided view: step through a page panel by panel. nil means off.
     public var guided: Bool?
+    /// Colour around and between pages. nil means black.
+    public var backdrop: ReaderBackdrop?
     public init() {}
     /// Global settings are the manga defaults; other styles adjust only what they must.
     public func applying(_ style: ReadingStyle) -> ReaderPreferences {
@@ -321,6 +334,10 @@ public struct LibraryState: Codable, Sendable {
     public var watchedSeries: [String: String]?
     public var watchedItems: [String: [String]]?
     public var watchedIgnored: [String]?
+    /// Series left out of "check for new chapters".
+    public var skipUpdates: Set<String>?
+    /// Your own note on a series.
+    public var seriesNotes: [String: String]?
     /// History shows only reading after this moment (set by "Clear history").
     public var historyCleared: Date?
     public var hiddenHistoryDates: [String: Date]?

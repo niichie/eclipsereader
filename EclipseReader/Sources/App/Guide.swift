@@ -27,6 +27,7 @@ struct GuideView: View {
                 item("rectangle.split.2x1", "Spreads", "Turn the phone sideways (or unfold the Duo) for two pages side by side. In portrait, a double-page spread can be split into two pages.")
                 item("rectangle.split.2x1", "Pairs", "If double-page art lands split across two pages, tap Pairs in the reader's bottom bar to shift the pairing by one page. It's remembered for that series.")
                 item("lock.rotation", "Rotation lock", "Rotate in the reader's bottom bar keeps the screen the way it faces now, for reading lying down. It stays locked in the reader until you tap it again.")
+                item("paintpalette", "Background", "Settings › Reader › Background sets the colour around pages: black, dark grey, or white to match the paper.")
                 item("arrow.down.to.line", "Auto-scroll", "In vertical strips, the bottom bar can glide the strip at the speed you pick until you touch it.")
             }
             Section("Your library") {
@@ -35,6 +36,9 @@ struct GuideView: View {
                 item("sparkles", "Updates", "New chapters are checked every few hours when you open the app (pull down to check now). Turn on notifications in the Updates tab.")
                 item("arrow.down.circle", "Downloads", "Download chapters from a series' ⋯ menu or by swiping a chapter. Settings › Downloads has Wi-Fi only, download ahead while reading, and delete after reading.")
                 item("eye.slash", "Hidden series", "Long-press a cover › Hide. Hidden series show again only after Face ID.")
+                item("folder.badge.gearshape", "Your own collection", "Add manga › Watch a folder: each folder inside is a series and its files are chapters. New chapters you drop in are added when you open the app or pull down to check.")
+                item("square.and.arrow.down.on.square", "Coming from Mihon or Tachimanga", "Settings › Backup & restore › Import from Mihon, Tachiyomi or Tachimanga brings over your library, read chapters, categories and tracker links from a .tachibk backup.")
+                item("note.text", "Notes and quiet series", "On a series' ⋯ menu: add a note of your own, or stop checking that series for new chapters.")
             }
             Section("Sources and sign-ins") {
                 item("safari", "Sources", "Browse groups sites by what they offer. Browse › Manage sources lets you rename, hide, remove, reorder and favourite them, add your own, or add a whole list (pasted, from a file, or a link you subscribe to).")
@@ -42,7 +46,7 @@ struct GuideView: View {
                 item("square.stack.3d.up.badge.automatic", "Fill missing chapters", "On a series' ⋯ menu: when a site is missing chapters, the same series on another site fills the gaps. Filled chapters give way once the main site has them.")
                 item("arrow.triangle.swap", "Migrate", "Moves a series to another site and keeps your place, if its site closes or moves.")
                 item("sparkles.rectangle.stack", "Similar series", "On a series' ⋯ menu: what AniList readers recommend for it.")
-                item("arrow.triangle.2.circlepath", "AniList tracking", "Link a series to AniList (Settings › Tracking) and finished chapters update your list.")
+                item("arrow.triangle.2.circlepath", "AniList and MyAnimeList", "Sign in under Settings › Tracking, then link a series from its ⋯ menu. Finished chapters update your list; progress only moves forward.")
             }
             if novelsOn || booksOn {
                 Section("Novels and books") {

@@ -76,7 +76,9 @@ Off unless you turn it on in the setup or Settings › Library (adding a book fi
 ### Everything else
 - **Downloads** for offline reading (Wi-Fi only if you like, delete after reading).
 - **Updates** with new-chapter notifications and an app badge. **History** grouped by day.
-- **AniList tracking:** link a series and finished chapters update your AniList list. Bring your own AniList client ID (Settings › Tracking).
+- **AniList and MyAnimeList tracking:** link a series and finished chapters update your list. Bring your own client ID (Settings › Tracking); you sign in on the tracker's own page.
+- **Coming from Mihon, Tachiyomi or Tachimanga:** import a `.tachibk` backup (Settings › Backup & restore) to bring your library, read chapters, categories and tracker links.
+- **Your own collection:** watch a folder (Add manga › Your own collection); each folder inside is a series, and new chapters you drop in are added automatically.
 - **Siri and Shortcuts** ("Continue reading", "Check for new chapters") and **Handoff** between your devices.
 - **Files:** import CBZ, ZIP (including ZIP64), **CBR** (RAR 4 and 5 with pages stored uncompressed, the usual for comics; compressed RARs explain how to convert), PDF, images, folders and every book format above.
 - Backup and restore (automatic backups too), incognito mode. No analytics or tracking.
@@ -125,9 +127,10 @@ Every push builds an unsigned IPA in GitHub Actions, after the core tests pass. 
 Pages are fetched directly from the sites you add. Reading progress, downloads, recognized text and translations
 stay on your device. There are no analytics or third-party SDKs. Text recognition and translation run on the device.
 "Because you read…" sends the title of the series you last read (no account or ID) to AniList and MangaDex to find
-similar series, and the launch screen fetches quotes from public quote sites. Syncing progress to AniList happens only
-if you sign in; your AniList sign-in stays in the iOS Keychain and is never put in backups. Incognito mode keeps
-history and recent searches empty and sends nothing to AniList. Crash reports stay on the phone unless you share one.
+similar series, and the launch screen fetches quotes from public quote sites. Syncing progress to AniList or MyAnimeList
+happens only if you sign in, on the tracker's own page; the sign-in stays in the iOS Keychain and is never put in
+backups. Incognito mode keeps history and recent searches empty and sends nothing to either tracker. Imported backups
+and watched folders are read on the device; files are never changed. Crash reports stay on the phone unless you share one.
 
 ## Disclaimer
 

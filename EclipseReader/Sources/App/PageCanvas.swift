@@ -308,8 +308,8 @@ final class ZoomPageView: UIView, UIScrollViewDelegate {
     static let useAsCover = Notification.Name("EclipseUsePageAsCover")
     override init(frame: CGRect) {
         super.init(frame: frame)
-        backgroundColor = .black
-        scroll.delegate = self; scroll.backgroundColor = .black
+        backgroundColor = ReaderBackdrop.current
+        scroll.delegate = self; scroll.backgroundColor = ReaderBackdrop.current
         scroll.showsVerticalScrollIndicator = false; scroll.showsHorizontalScrollIndicator = false
         scroll.contentInsetAdjustmentBehavior = .never
         scroll.bouncesZoom = true; scroll.alwaysBounceHorizontal = false; scroll.alwaysBounceVertical = false; scroll.isDirectionalLockEnabled = true
@@ -605,7 +605,7 @@ final class PageCanvasController: UIViewController {
     }
     private var ratios: [Double] = []
     override func loadView() {
-        view = UIView(); view.backgroundColor = .black
+        view = UIView(); view.backgroundColor = ReaderBackdrop.current
         let order = group.displayOrder(preferences.direction)
         for (slot, index) in order.enumerated() {
             let canvas = ZoomPageView(frame: .zero); canvas.alignment = .center
