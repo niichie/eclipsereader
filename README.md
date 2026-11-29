@@ -86,7 +86,7 @@ Off unless you turn it on in the setup or Settings › Library (adding a book fi
 1. Download `EclipseReader-unsigned.ipa` from the newest **[release](https://github.com/niichie/eclipsereader/releases)**,
    or from the newest green **[Actions](https://github.com/niichie/eclipsereader/actions)** run (artifact **EclipseReader-unsigned-IPA**).
 2. Install it with AltStore, SideStore, Sideloadly, Signulous or your usual signing tool.
-3. Settings › About shows the version, build number and commit (for example `1.0.0 (140 · 5eddbf7)`), so you can tell which build you're running.
+3. Settings › About shows the version, build number and commit (for example `1.0.1 (170 · a202be2)`), so you can tell which build you're running.
 
 Pushing a tag like `v1.0` builds the IPA and publishes it as a release.
 
@@ -123,8 +123,11 @@ Every push builds an unsigned IPA in GitHub Actions, after the core tests pass. 
 ## Privacy
 
 Pages are fetched directly from the sites you add. Reading progress, downloads, recognized text and translations
-stay on your device. There are no analytics or third-party SDKs. AniList is contacted only if you sign in, and your
-AniList sign-in stays in the iOS Keychain.
+stay on your device. There are no analytics or third-party SDKs. Text recognition and translation run on the device.
+"Because you read…" sends the title of the series you last read (no account or ID) to AniList and MangaDex to find
+similar series, and the launch screen fetches quotes from public quote sites. Syncing progress to AniList happens only
+if you sign in; your AniList sign-in stays in the iOS Keychain and is never put in backups. Incognito mode keeps
+history and recent searches empty and sends nothing to AniList. Crash reports stay on the phone unless you share one.
 
 ## Disclaimer
 

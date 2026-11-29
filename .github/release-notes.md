@@ -1,5 +1,11 @@
 **Vibe coded with Claude and Codex.** The code was written by AI (Anthropic's Claude and OpenAI's Codex) and tested by a human on a real phone. Expect rough edges, and please report bugs in Issues.
 
+## New in 1.0.1
+
+- The reader no longer snaps back to an old page after you turn the phone.
+- Rotation lock now works on iOS 27 (Rotate, in the reader's quick buttons).
+- Readers open properly from a series page.
+
 ## Install
 
 1. Download **EclipseReader-unsigned.ipa** below.
