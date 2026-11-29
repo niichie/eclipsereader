@@ -1708,6 +1708,7 @@ struct BackupSettingsPage: View {
     @State private var message: String?
     @State private var choosingFolder = false
     @State private var autoFolder: String?
+    @State private var importingOther = false
     var body: some View {
         Form {
             Section {
@@ -1722,6 +1723,11 @@ struct BackupSettingsPage: View {
                 if let message { Text(message).font(.subheadline).foregroundStyle(.secondary) }
             } footer: {
                 Text("Saves your reading positions, series, settings and styles to one file. Save it to iCloud Drive, then restore it on your other device; newer positions win and nothing is deleted.")
+            }
+            Section {
+                Button { importingOther = true } label: { Label("Import from Mihon, Tachiyomi or Tachimanga…", systemImage: "square.and.arrow.down.on.square") }
+            } footer: {
+                Text("Brings your library, read chapters and categories over from a .tachibk backup.")
             }
             Section {
                 if let folder = autoFolder {
@@ -1745,6 +1751,7 @@ struct BackupSettingsPage: View {
         }
         .settingsPage("Backup & restore")
         .task { autoFolder = AutoBackup.folderName }
+        .sheet(isPresented: $importingOther) { MihonImportSheet().environmentObject(model) }
         .fileImporter(isPresented: $choosingFolder, allowedContentTypes: [.folder]) { result in
             if case .success(let url) = result {
                 AutoBackup.setFolder(url)
