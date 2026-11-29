@@ -2914,6 +2914,7 @@ struct AddMangaView: View {
                     Text(copy ? "Manga: CBZ, ZIP, PDF, images or folders. Books: EPUB, MOBI, AZW3, FB2, TXT, RTF, HTML, DOCX, ODT. Copies are readable offline; your originals are never changed."
                               : "Reads straight from the original location (good for large collections on an external SSD). The drive must be connected while reading.")
                 }
+                WatchedFolderSection()
             }
             .scrollContentBackground(.hidden).background(EclipseBackground())
             .navigationTitle("Add manga").navigationBarTitleDisplayMode(.inline)

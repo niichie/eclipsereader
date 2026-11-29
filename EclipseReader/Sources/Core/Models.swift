@@ -316,6 +316,11 @@ public struct LibraryState: Codable, Sendable {
     /// MyAnimeList: linked manga per series and the signed-in name (the sign-in itself is in the Keychain).
     public var malLinks: [String: Int]?
     public var malUser: String?
+    /// Watched folder: series folder name → series id, the items already read from each series,
+    /// and folders whose series you removed (so a scan doesn't bring them back).
+    public var watchedSeries: [String: String]?
+    public var watchedItems: [String: [String]]?
+    public var watchedIgnored: [String]?
     /// History shows only reading after this moment (set by "Clear history").
     public var historyCleared: Date?
     public var hiddenHistoryDates: [String: Date]?

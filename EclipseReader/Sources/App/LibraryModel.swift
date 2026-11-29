@@ -692,6 +692,11 @@ final class LibraryModel: ObservableObject {
     }
     func remove(_ series: MangaSeries) {
         if series.id == Self.berserkID { state.showsBerserk = false; save(); return }
+        if let folder = state.watchedSeries?.first(where: { $0.value == series.id })?.key {
+            state.watchedSeries?[folder] = nil
+            state.watchedItems?[series.id] = nil
+            state.watchedIgnored = (state.watchedIgnored ?? []) + [folder]
+        }
         state.series = allSeries.filter { $0.id != series.id }
         state.styleOverrides?[series.id] = nil
         state.detectedStyles?[series.id] = nil
@@ -760,6 +765,8 @@ final class LibraryModel: ObservableObject {
         #if DEBUG
         if ReaderTestFixture.demo { return }
         #endif
+        // The watched folder is on this device, so it is checked every time (it's quick).
+        await scanWatchedFolder()
         if !force, let last = state.lastUpdateCheck, Date().timeIntervalSince(last) < 6 * 3600 { return }
         checking = true; defer { checking = false }
         foundThisCheck = [:]

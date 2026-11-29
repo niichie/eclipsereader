@@ -59,6 +59,52 @@ actor LocalBooks {
                            cover: first?.url, kind: .local, chapters: chapters)
     }
 
+    // MARK: Watched folder
+
+    /// What a scan found in one series folder: its new chapters and the item names they came from.
+    struct ScannedFolder: Sendable {
+        let folder: String
+        let chapters: [Chapter]
+        let items: [String]
+    }
+
+    /// A watched folder: every folder inside it is a series, and each archive, PDF or image folder in a
+    /// series folder is a chapter (loose images in the series folder itself are one chapter). Only items
+    /// not in `known[folder]` are read. Files are read where they are, never copied or changed; an item
+    /// that can't be read yet (still copying, for example) is left for the next scan.
+    func scan(root: URL, known: [String: Set<String>], ignored: Set<String>) throws -> [ScannedFolder] {
+        let scoped = root.startAccessingSecurityScopedResource()
+        defer { if scoped { root.stopAccessingSecurityScopedResource() } }
+        var result: [ScannedFolder] = []
+        for folder in try children(root) where isDirectory(folder) && !ignored.contains(folder.lastPathComponent) {
+            let name = folder.lastPathComponent
+            let have = known[name] ?? []
+            guard let items = try? children(folder),
+                  let bookmark = try? folder.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil) else { continue }
+            var chapters: [Chapter] = []
+            var fresh: [String] = []
+            let images = items.filter { Self.imageTypes.contains($0.pathExtension.lowercased()) }
+            if !images.isEmpty, !have.contains("."),
+               let id = try? makeBook(files: images, base: folder, rootForBookmark: bookmark, copy: false) {
+                chapters.append(chapter(id, title: name, number: 0)); fresh.append(".")
+            }
+            for item in items where !Self.imageTypes.contains(item.pathExtension.lowercased()) && !have.contains(item.lastPathComponent) {
+                if isDirectory(item) {
+                    guard let nested = try? deepImages(item), !nested.isEmpty,
+                          let id = try? makeBook(files: nested, base: folder, rootForBookmark: bookmark, copy: false) else { continue }
+                    chapters.append(chapter(id, title: item.lastPathComponent, number: 0))
+                } else {
+                    guard let made = try? importFile(item, bookmark: bookmark, relative: item.lastPathComponent, copy: false),
+                          !made.isEmpty else { continue }
+                    chapters += made.map { chapter($0.1, title: $0.0, number: 0) }
+                }
+                fresh.append(item.lastPathComponent)
+            }
+            if !chapters.isEmpty { result.append(ScannedFolder(folder: name, chapters: chapters, items: fresh)) }
+        }
+        return result
+    }
+
     private func chapter(_ bookID: String, title: String, number: Int) -> Chapter {
         Chapter(url: URL(string: "eclipselib://books/\(bookID)")!, title: title, number: String(number))
     }
