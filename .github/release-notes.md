@@ -1,10 +1,12 @@
 **Vibe coded with Claude and Codex.** The code was written by AI (Anthropic's Claude and OpenAI's Codex) and tested by a human on a real phone. Expect rough edges, and please report bugs in Issues.
 
-## New in 1.0.1
+## New in 1.1
 
-- The reader no longer snaps back to an old page after you turn the phone.
-- Rotation lock now works on iOS 27 (Rotate, in the reader's quick buttons).
-- Readers open properly from a series page.
+- **MyAnimeList tracking**, alongside AniList. You sign in on MAL's own page; finished chapters update your list, and progress only moves forward.
+- **Coming from Mihon, Tachiyomi or Tachimanga?** Settings › Backup & restore › Import brings your library, read chapters, categories and AniList/MAL links over from a `.tachibk` backup.
+- **Your own collection:** Add manga › Watch a folder. Each folder inside is a series; new chapters you drop in are added automatically. Files are read where they are and never changed.
+- Reader background colour (black, dark grey or white), notes on a series, "Don't check for new chapters" per series, retry all failed downloads, download the next 10 or 25 chapters.
+- From 1.0.1: no more snapping back to an old page after turning the phone, and rotation lock works on iOS 27.
 
 ## Install
 

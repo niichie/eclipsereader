@@ -88,7 +88,7 @@ Off unless you turn it on in the setup or Settings › Library (adding a book fi
 1. Download `EclipseReader-unsigned.ipa` from the newest **[release](https://github.com/niichie/eclipsereader/releases)**,
    or from the newest green **[Actions](https://github.com/niichie/eclipsereader/actions)** run (artifact **EclipseReader-unsigned-IPA**).
 2. Install it with AltStore, SideStore, Sideloadly, Signulous or your usual signing tool.
-3. Settings › About shows the version, build number and commit (for example `1.0.1 (170 · a202be2)`), so you can tell which build you're running.
+3. Settings › About shows the version, build number and commit (for example `1.1.0 (175 · a56fa3b)`), so you can tell which build you're running.
 
 Pushing a tag like `v1.0` builds the IPA and publishes it as a release.
 
