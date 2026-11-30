@@ -21,7 +21,14 @@ final class RotationLockChecks: XCTestCase {
         guard #available(iOS 26.0, *) else { throw XCTSkip("The lock preference is iOS 26+") }
         let scene = try XCTUnwrap(scene)
         let root = try XCTUnwrap(scene.keyWindow?.rootViewController)
-        print("CHECK|lock|root \(type(of: root)) orientation \(scene.effectiveGeometry.interfaceOrientation.rawValue) locked \(scene.effectiveGeometry.isInterfaceOrientationLocked)")
+        var chain: [String] = []
+        var asked: UIViewController? = root
+        while let current = asked, chain.count < 6 {
+            chain.append(String(describing: type(of: current)).prefix(60).description)
+            asked = current.childForInterfaceOrientationLock
+        }
+        print("CHECK|lock|asked chain: \(chain.joined(separator: " → ")) | children: \(root.children.map { String(describing: type(of: $0)).prefix(50) })")
+        print("CHECK|lock|root \(String(describing: type(of: root)).prefix(40)) orientation \(scene.effectiveGeometry.interfaceOrientation.rawValue) locked \(scene.effectiveGeometry.isInterfaceOrientationLocked)")
 
         OrientationLock.hold()
         let onLibrary = try await systemLocked()
