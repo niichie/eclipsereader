@@ -1,4 +1,6 @@
 import SwiftUI
+import UIKit
+import ObjectiveC
 
 @main
 struct EclipseReaderApp: App {
@@ -71,13 +73,50 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 
 /// The reader's rotation lock: holds whichever way the screen faces now, until released.
 @MainActor enum OrientationLock {
-    static private(set) var mask: UIInterfaceOrientationMask = .all
+    static private(set) var mask: UIInterfaceOrientationMask = .all {
+        didSet { heldMask = mask.rawValue }
+    }
+    /// The same mask, readable from the Objective-C answers below without an actor hop.
+    nonisolated(unsafe) private static var heldMask: UInt = UIInterfaceOrientationMask.all.rawValue
+    nonisolated(unsafe) private static var answered = Set<ObjectIdentifier>()
+
+    /// iOS 26+ asks the window's root screen whether to lock rotation (prefersInterfaceOrientationLocked);
+    /// asking from a presented screen is ignored on resizable screens like the Duo's inner display.
+    /// SwiftUI owns that root screen, so its class is taught to answer: while the reader holds the lock
+    /// it says "locked" and lists only the held orientation; otherwise it gives SwiftUI's own answer.
+    /// Only those two Objective-C getters are touched; nothing else about the screen changes.
+    static func answerFromRoot(_ root: UIViewController) {
+        let type: AnyClass = Swift.type(of: root)
+        guard answered.insert(ObjectIdentifier(type)).inserted else { return }
+
+        let maskSelector = #selector(getter: UIViewController.supportedInterfaceOrientations)
+        typealias MaskGetter = @convention(c) (AnyObject, Selector) -> UInt
+        if let method = class_getInstanceMethod(type, maskSelector) {
+            let original = unsafeBitCast(method_getImplementation(method), to: MaskGetter.self)
+            let answer: @convention(block) (AnyObject) -> UInt = { me in
+                heldMask == UIInterfaceOrientationMask.all.rawValue ? original(me, maskSelector) : heldMask
+            }
+            class_replaceMethod(type, maskSelector, imp_implementationWithBlock(answer), method_getTypeEncoding(method))
+        }
+        if #available(iOS 26.0, *) {
+            let lockSelector = #selector(getter: UIViewController.prefersInterfaceOrientationLocked)
+            typealias LockGetter = @convention(c) (AnyObject, Selector) -> Bool
+            if let method = class_getInstanceMethod(type, lockSelector) {
+                let original = unsafeBitCast(method_getImplementation(method), to: LockGetter.self)
+                let answer: @convention(block) (AnyObject) -> Bool = { me in
+                    heldMask == UIInterfaceOrientationMask.all.rawValue ? original(me, lockSelector) : true
+                }
+                class_replaceMethod(type, lockSelector, imp_implementationWithBlock(answer), method_getTypeEncoding(method))
+            }
+        }
+    }
     private static var scene: UIWindowScene? {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         return scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
     }
     static func hold() {
         guard let scene else { return }
+        if let root = scene.keyWindow?.rootViewController { answerFromRoot(root) }
         mask = switch scene.effectiveGeometry.interfaceOrientation {
         case .portrait: .portrait
         case .portraitUpsideDown: .portraitUpsideDown
@@ -96,6 +135,11 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     static var heldName: String {
         if mask == .all { return "place" }
         return mask == .portrait || mask == .portraitUpsideDown ? "portrait" : "landscape"
+    }
+    /// Whether iOS reports the screen as locked right now (iOS 26+), for the reader's message and checks.
+    static var systemLocked: Bool? {
+        guard #available(iOS 26.0, *), let scene else { return nil }
+        return scene.effectiveGeometry.isInterfaceOrientationLocked
     }
     private static func refresh(_ scene: UIWindowScene) {
         var controller = scene.keyWindow?.rootViewController

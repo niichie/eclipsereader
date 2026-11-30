@@ -253,6 +253,7 @@ private struct PanelSource: @unchecked Sendable {
 @MainActor
 final class ZoomPageView: UIView, UIScrollViewDelegate {
     let scroll = UIScrollView()
+    private lazy var pageMenu = UIEditMenuInteraction(delegate: self)
     private let imageView = UIImageView()
     private let spinner = UIActivityIndicatorView(style: .large)
     private let retry = UIButton(type: .system)
@@ -333,7 +334,12 @@ final class ZoomPageView: UIView, UIScrollViewDelegate {
         let singleTap = UITapGestureRecognizer(target: self, action: #selector(toggleControls(_:)))
         singleTap.require(toFail: doubleTap); scroll.addGestureRecognizer(singleTap)
         scroll.accessibilityLabel = "Manga page. Pinch or double tap to zoom."
-        scroll.addInteraction(UIContextMenuInteraction(delegate: self))
+        // Press and hold: a small menu bubble at your finger. (Not a context menu: that lifts a copy
+        // of the page out from under the warm filter and dimming, so the page looked untinted.)
+        let hold = UILongPressGestureRecognizer(target: self, action: #selector(showPageMenu(_:)))
+        hold.minimumPressDuration = 0.5
+        scroll.addGestureRecognizer(hold)
+        scroll.addInteraction(pageMenu)
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) is unsupported") }
     deinit { work?.cancel() }
@@ -649,63 +655,31 @@ final class PageCanvasController: UIViewController {
 }
 
 /// Long-press a page: share it, save it to Photos, or make it the series cover.
-extension ZoomPageView: UIContextMenuInteractionDelegate {
-    func contextMenuInteraction(_ interaction: UIContextMenuInteraction,
-                                configurationForMenuAtLocation location: CGPoint) -> UIContextMenuConfiguration? {
+extension ZoomPageView: UIEditMenuInteractionDelegate {
+    @objc func showPageMenu(_ gesture: UILongPressGestureRecognizer) {
+        guard gesture.state == .began, imageView.image != nil else { return }
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        pageMenu.presentEditMenu(with: UIEditMenuConfiguration(identifier: nil, sourcePoint: gesture.location(in: scroll)))
+    }
+    func editMenuInteraction(_ interaction: UIEditMenuInteraction, menuFor configuration: UIEditMenuConfiguration,
+                             suggestedActions: [UIMenuElement]) -> UIMenu? {
         guard let image = imageView.image else { return nil }
         let index = pageIndex
-        return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
-            let share = UIAction(title: "Share page", image: UIImage(systemName: "square.and.arrow.up")) { _ in
-                self?.present(UIActivityViewController(activityItems: [image], applicationActivities: nil))
-            }
-            let save = UIAction(title: "Save to Photos", image: UIImage(systemName: "square.and.arrow.down")) { _ in
-                UIImageWriteToSavedPhotosAlbum(image, nil, nil, nil)
-            }
-            let cover = UIAction(title: "Set as cover", image: UIImage(systemName: "photo")) { _ in
-                NotificationCenter.default.post(name: ZoomPageView.useAsCover, object: nil, userInfo: ["index": index])
-            }
-            var actions = [share, save, cover]
-            if let self, self.panelIndex >= 0 {
-                actions.append(UIAction(title: "Show whole page") { [weak self] _ in self?.panelIndex = -1; self?.showPanel() })
-                actions.append(UIAction(title: "Skip panel") { [weak self] _ in _ = self?.stepPanel(forward: true) })
-            }
-            return UIMenu(children: actions)
+        let share = UIAction(title: "Share", image: UIImage(systemName: "square.and.arrow.up")) { [weak self] _ in
+            self?.present(UIActivityViewController(activityItems: [image], applicationActivities: nil))
         }
-    }
-    // The lifted page is a snapshot of this view alone, above the reader's warm filter and dimming
-    // (they're drawn over the whole reader), so it would show the page untinted. Draw them into it.
-    func contextMenuInteraction(_ interaction: UIContextMenuInteraction, configuration: UIContextMenuConfiguration,
-                                highlightPreviewForItemWithIdentifier identifier: any NSCopying) -> UITargetedPreview? {
-        tintedPreview()
-    }
-    func contextMenuInteraction(_ interaction: UIContextMenuInteraction, configuration: UIContextMenuConfiguration,
-                                dismissalPreviewForItemWithIdentifier identifier: any NSCopying) -> UITargetedPreview? {
-        tintedPreview()
-    }
-    private func tintedPreview() -> UITargetedPreview? {
-        let warmth = ReaderTint.warmth, dimming = ReaderTint.dimming
-        guard warmth > 0 || dimming > 0, window != nil, scroll.bounds.width > 1, scroll.bounds.height > 1 else { return nil }
-        let bounds = scroll.bounds
-        let picture = UIGraphicsImageRenderer(bounds: CGRect(origin: .zero, size: bounds.size)).image { context in
-            scroll.drawHierarchy(in: CGRect(origin: .zero, size: bounds.size), afterScreenUpdates: false)
-            let area = CGRect(origin: .zero, size: bounds.size)
-            if warmth > 0 {
-                context.cgContext.setBlendMode(.multiply)
-                UIColor(red: 1.0, green: 0.62, blue: 0.32, alpha: warmth).setFill()
-                context.fill(area)
-            }
-            if dimming > 0 {
-                context.cgContext.setBlendMode(.normal)
-                UIColor(white: 0, alpha: dimming).setFill()
-                context.fill(area)
-            }
+        let save = UIAction(title: "Save to Photos", image: UIImage(systemName: "square.and.arrow.down")) { _ in
+            UIImageWriteToSavedPhotosAlbum(image, nil, nil, nil)
         }
-        let view = UIImageView(image: picture)
-        view.frame = CGRect(origin: .zero, size: bounds.size)
-        let parameters = UIPreviewParameters()
-        parameters.backgroundColor = .clear
-        let center = convert(CGPoint(x: bounds.midX, y: bounds.midY), from: scroll)
-        return UITargetedPreview(view: view, parameters: parameters, target: UIPreviewTarget(container: self, center: center))
+        let cover = UIAction(title: "Set as cover", image: UIImage(systemName: "photo")) { _ in
+            NotificationCenter.default.post(name: ZoomPageView.useAsCover, object: nil, userInfo: ["index": index])
+        }
+        var actions: [UIMenuElement] = [share, save, cover]
+        if panelIndex >= 0 {
+            actions.append(UIAction(title: "Whole page") { [weak self] _ in self?.panelIndex = -1; self?.showPanel() })
+            actions.append(UIAction(title: "Skip panel") { [weak self] _ in _ = self?.stepPanel(forward: true) })
+        }
+        return UIMenu(children: actions)
     }
     private func present(_ controller: UIViewController) {
         var top = window?.rootViewController
