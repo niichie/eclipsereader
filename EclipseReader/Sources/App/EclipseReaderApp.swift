@@ -73,65 +73,13 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 
 /// The reader's rotation lock: holds whichever way the screen faces now, until released.
 @MainActor enum OrientationLock {
-    static private(set) var mask: UIInterfaceOrientationMask = .all {
-        didSet { heldMask = mask.rawValue }
-    }
-    /// The same mask, readable from the Objective-C answers below without an actor hop.
-    nonisolated(unsafe) private static var heldMask: UInt = UIInterfaceOrientationMask.all.rawValue
-    nonisolated(unsafe) private static var answered = Set<ObjectIdentifier>()
-    /// How many times iOS has asked the root screen about the lock (for the hosted check).
-    nonisolated(unsafe) static var rootAsked = 0
-
-    /// iOS 26+ asks the window's root screen whether to lock rotation (prefersInterfaceOrientationLocked);
-    /// asking from a presented screen is ignored on resizable screens like the Duo's inner display.
-    /// SwiftUI owns that root screen, so its class is taught to answer: while the reader holds the lock
-    /// it says "locked" and lists only the held orientation; otherwise it gives SwiftUI's own answer.
-    /// Only those two Objective-C getters are touched; nothing else about the screen changes.
-    static func answerFromRoot(_ root: UIViewController) {
-        let type: AnyClass = Swift.type(of: root)
-        guard answered.insert(ObjectIdentifier(type)).inserted else { return }
-
-        let maskSelector = #selector(getter: UIViewController.supportedInterfaceOrientations)
-        typealias MaskGetter = @convention(c) (AnyObject, Selector) -> UInt
-        if let method = class_getInstanceMethod(type, maskSelector) {
-            let original = unsafeBitCast(method_getImplementation(method), to: MaskGetter.self)
-            let answer: @convention(block) (AnyObject) -> UInt = { me in
-                heldMask == UIInterfaceOrientationMask.all.rawValue ? original(me, maskSelector) : heldMask
-            }
-            class_replaceMethod(type, maskSelector, imp_implementationWithBlock(answer), method_getTypeEncoding(method))
-        }
-        if #available(iOS 26.0, *) {
-            let lockSelector = #selector(getter: UIViewController.prefersInterfaceOrientationLocked)
-            typealias LockGetter = @convention(c) (AnyObject, Selector) -> Bool
-            if let method = class_getInstanceMethod(type, lockSelector) {
-                let original = unsafeBitCast(method_getImplementation(method), to: LockGetter.self)
-                let answer: @convention(block) (AnyObject) -> Bool = { me in
-                    rootAsked += 1
-                    return heldMask == UIInterfaceOrientationMask.all.rawValue ? original(me, lockSelector) : true
-                }
-                class_replaceMethod(type, lockSelector, imp_implementationWithBlock(answer), method_getTypeEncoding(method))
-            }
-            // SwiftUI's root hands the lock question down to its own child screens
-            // (childForInterfaceOrientationLock), and the last of them says "not locked". While the
-            // reader holds the lock, the root keeps the question and answers it itself.
-            let childSelector = #selector(getter: UIViewController.childForInterfaceOrientationLock)
-            typealias ChildGetter = @convention(c) (AnyObject, Selector) -> UIViewController?
-            if let method = class_getInstanceMethod(type, childSelector) {
-                let original = unsafeBitCast(method_getImplementation(method), to: ChildGetter.self)
-                let answer: @convention(block) (AnyObject) -> UIViewController? = { me in
-                    heldMask == UIInterfaceOrientationMask.all.rawValue ? original(me, childSelector) : nil
-                }
-                class_replaceMethod(type, childSelector, imp_implementationWithBlock(answer), method_getTypeEncoding(method))
-            }
-        }
-    }
+    static private(set) var mask: UIInterfaceOrientationMask = .all
     private static var scene: UIWindowScene? {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         return scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
     }
     static func hold() {
         guard let scene else { return }
-        if let root = scene.keyWindow?.rootViewController { answerFromRoot(root) }
         mask = switch scene.effectiveGeometry.interfaceOrientation {
         case .portrait: .portrait
         case .portraitUpsideDown: .portraitUpsideDown
@@ -156,8 +104,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         guard #available(iOS 26.0, *), let scene else { return nil }
         return scene.effectiveGeometry.isInterfaceOrientationLocked
     }
-    /// Tells every screen to re-ask: the root and what it presents, and all their child screens
-    /// (iOS may have remembered a child as the one to ask).
+    /// Tells every screen in every window to re-ask (the reader has a window of its own).
     private static func refresh(_ scene: UIWindowScene) {
         func visit(_ controller: UIViewController, depth: Int) {
             guard depth < 12 else { return }
@@ -168,6 +115,6 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
                 visit(presented, depth: depth + 1)
             }
         }
-        if let root = scene.keyWindow?.rootViewController { visit(root, depth: 0) }
+        for window in scene.windows { if let root = window.rootViewController { visit(root, depth: 0) } }
     }
 }

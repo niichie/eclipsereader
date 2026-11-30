@@ -25,11 +25,55 @@ private struct ReaderCover: ViewModifier {
     }
 }
 
-/// The full-screen screen the reader lives on; it answers iOS's orientation questions.
+/// The reader's screen. It is the root of its own window (see ReaderWindows), because iOS asks a
+/// window's root screen whether to lock rotation; on the Duo's inner display a presented screen's
+/// answer is ignored, and SwiftUI's own root hands the question to screens that say "not locked".
 final class ReaderHostingController: UIHostingController<AnyView> {
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask { OrientationLock.mask }
     @available(iOS 26.0, *)
     override var prefersInterfaceOrientationLocked: Bool { OrientationLock.mask != .all }
+    /// Answer the lock question here rather than passing it to SwiftUI's inner screens.
+    @available(iOS 26.0, *)
+    override var childForInterfaceOrientationLock: UIViewController? { nil }
+}
+
+/// Shows readers in a window of their own above the app, sliding up like a full-screen cover.
+@MainActor
+enum ReaderWindows {
+    private static var open: [UIWindow] = []
+    static var isShowing: Bool { !open.isEmpty }
+
+    static func show(_ host: ReaderHostingController, in scene: UIWindowScene, completion: @escaping () -> Void = {}) {
+        let window = UIWindow(windowScene: scene)
+        window.windowLevel = .normal + 1 + CGFloat(open.count)
+        window.overrideUserInterfaceStyle = .dark
+        window.backgroundColor = .clear
+        window.rootViewController = host
+        open.append(window)
+        let height = scene.coordinateSpace.bounds.height
+        host.view.transform = CGAffineTransform(translationX: 0, y: height)
+        window.makeKeyAndVisible()
+        UIView.animate(withDuration: 0.34, delay: 0, usingSpringWithDamping: 1, initialSpringVelocity: 0, options: [.allowUserInteraction]) {
+            host.view.transform = .identity
+        } completion: { _ in completion() }
+    }
+
+    /// Closes the window holding this reader (if it's still open).
+    static func close(_ host: UIViewController?) {
+        guard let host, let index = open.firstIndex(where: { $0.rootViewController === host }) else { return }
+        let window = open.remove(at: index)
+        OrientationLock.release()
+        host.presentedViewController?.dismiss(animated: false)
+        let height = window.bounds.height
+        UIView.animate(withDuration: 0.28, delay: 0, options: [.curveEaseIn]) {
+            host.view.transform = CGAffineTransform(translationX: 0, y: height)
+        } completion: { _ in
+            window.isHidden = true
+            window.rootViewController = nil
+            // Hand the keyboard and focus back to the window underneath.
+            (open.last ?? window.windowScene?.windows.first { $0.windowLevel == .normal && !$0.isHidden })?.makeKey()
+        }
+    }
 }
 
 private struct ReaderPresenter: UIViewControllerRepresentable {
@@ -53,7 +97,7 @@ private struct ReaderPresenter: UIViewControllerRepresentable {
             if let shown = coordinator.presented {
                 if coordinator.shownID != chapter.id {
                     coordinator.shownID = chapter.id
-                    shown.rootView = page(for: chapter)
+                    shown.rootView = page(for: chapter, host: shown)
                 }
             } else if !coordinator.pending {
                 present(chapter, from: anchor, coordinator: coordinator, attempt: 0)
@@ -61,32 +105,30 @@ private struct ReaderPresenter: UIViewControllerRepresentable {
         } else if let shown = coordinator.presented {
             coordinator.presented = nil
             coordinator.shownID = nil
-            OrientationLock.release()
-            shown.presentingViewController?.dismiss(animated: true)
+            ReaderWindows.close(shown)
         }
     }
 
-    private func page(for chapter: Chapter) -> AnyView {
+    private func page(for chapter: Chapter, host: ReaderHostingController) -> AnyView {
         let binding = $chapter
         return AnyView(
             ReaderView(chapter: chapter)
                 .environmentObject(model)
-                .environment(\.closeReader) { binding.wrappedValue = nil }
+                // Close the window directly too, so a reader always closes even if the screen
+                // that opened it has gone away meanwhile.
+                .environment(\.closeReader) { [weak host] in binding.wrappedValue = nil; ReaderWindows.close(host) }
                 .preferredColorScheme(.dark)
                 .tint(.white)
         )
     }
 
-    /// Presents once the anchor is on screen, from the top-most screen already showing.
+    /// Opens once the app's window is ready.
     private func present(_ chapter: Chapter, from anchor: UIViewController, coordinator: Coordinator, attempt: Int) {
         coordinator.pending = true
         DispatchQueue.main.async {
             guard self.chapter?.id == chapter.id else { coordinator.pending = false; return }
-            // The anchor may be off screen (a series page pushed over the library takes the
-            // library out of the window), so present from the app's window, not the anchor's.
             let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-            let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
-            guard let window = anchor.view.window ?? scene?.keyWindow ?? scene?.windows.first, var top = window.rootViewController else {
+            guard let scene = anchor.view.window?.windowScene ?? scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first else {
                 if attempt < 20 {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
                         coordinator.pending = false
@@ -95,14 +137,13 @@ private struct ReaderPresenter: UIViewControllerRepresentable {
                 } else { coordinator.pending = false }
                 return
             }
-            while let next = top.presentedViewController, !next.isBeingDismissed { top = next }
-            let host = ReaderHostingController(rootView: page(for: chapter))
-            host.modalPresentationStyle = .fullScreen
+            let host = ReaderHostingController(rootView: AnyView(Color.black))
+            host.rootView = page(for: chapter, host: host)
             host.overrideUserInterfaceStyle = .dark
             host.view.backgroundColor = .black
             coordinator.presented = host
             coordinator.shownID = chapter.id
-            top.present(host, animated: true) { coordinator.pending = false }
+            ReaderWindows.show(host, in: scene) { coordinator.pending = false }
         }
     }
 }
