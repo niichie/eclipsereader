@@ -79,6 +79,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     /// The same mask, readable from the Objective-C answers below without an actor hop.
     nonisolated(unsafe) private static var heldMask: UInt = UIInterfaceOrientationMask.all.rawValue
     nonisolated(unsafe) private static var answered = Set<ObjectIdentifier>()
+    /// How many times iOS has asked the root screen about the lock (for the hosted check).
+    nonisolated(unsafe) static var rootAsked = 0
 
     /// iOS 26+ asks the window's root screen whether to lock rotation (prefersInterfaceOrientationLocked);
     /// asking from a presented screen is ignored on resizable screens like the Duo's inner display.
@@ -104,7 +106,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
             if let method = class_getInstanceMethod(type, lockSelector) {
                 let original = unsafeBitCast(method_getImplementation(method), to: LockGetter.self)
                 let answer: @convention(block) (AnyObject) -> Bool = { me in
-                    heldMask == UIInterfaceOrientationMask.all.rawValue ? original(me, lockSelector) : true
+                    rootAsked += 1
+                    return heldMask == UIInterfaceOrientationMask.all.rawValue ? original(me, lockSelector) : true
                 }
                 class_replaceMethod(type, lockSelector, imp_implementationWithBlock(answer), method_getTypeEncoding(method))
             }
@@ -153,14 +156,18 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         guard #available(iOS 26.0, *), let scene else { return nil }
         return scene.effectiveGeometry.isInterfaceOrientationLocked
     }
+    /// Tells every screen to re-ask: the root and what it presents, and all their child screens
+    /// (iOS may have remembered a child as the one to ask).
     private static func refresh(_ scene: UIWindowScene) {
-        var controller = scene.keyWindow?.rootViewController
-        while let current = controller {
-            current.setNeedsUpdateOfSupportedInterfaceOrientations()
-            // iOS 26+: the supported orientations are only a hint on resizable screens; the lock
-            // itself is requested through prefersInterfaceOrientationLocked (ReaderHostingController).
-            if #available(iOS 26.0, *) { current.setNeedsUpdateOfPrefersInterfaceOrientationLocked() }
-            controller = current.presentedViewController
+        func visit(_ controller: UIViewController, depth: Int) {
+            guard depth < 12 else { return }
+            controller.setNeedsUpdateOfSupportedInterfaceOrientations()
+            if #available(iOS 26.0, *) { controller.setNeedsUpdateOfPrefersInterfaceOrientationLocked() }
+            controller.children.forEach { visit($0, depth: depth + 1) }
+            if let presented = controller.presentedViewController, presented.presentingViewController === controller {
+                visit(presented, depth: depth + 1)
+            }
         }
+        if let root = scene.keyWindow?.rootViewController { visit(root, depth: 0) }
     }
 }

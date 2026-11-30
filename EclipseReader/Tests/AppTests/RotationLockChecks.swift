@@ -32,7 +32,9 @@ final class RotationLockChecks: XCTestCase {
 
         OrientationLock.hold()
         print("CHECK|lock|while held the root hands the question to: \(root.childForInterfaceOrientationLock.map { String(describing: type(of: $0)) } ?? "nobody (answers itself)")")
+        let askedBefore = OrientationLock.rootAsked
         let onLibrary = try await systemLocked()
+        print("CHECK|lock|iOS asked the root \(OrientationLock.rootAsked - askedBefore) times after the lock")
         print("CHECK|lock|held on the library: \(onLibrary), root answers \(root.prefersInterfaceOrientationLocked), mask \(root.supportedInterfaceOrientations.rawValue)")
         OrientationLock.release()
         let releasedLibrary = try await systemLocked()
