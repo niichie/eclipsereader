@@ -50,12 +50,21 @@ enum ReaderWindows {
         window.backgroundColor = .clear
         window.rootViewController = host
         open.append(window)
-        let height = scene.coordinateSpace.bounds.height
-        host.view.transform = CGAffineTransform(translationX: 0, y: height)
+        window.frame = scene.coordinateSpace.bounds
         window.makeKeyAndVisible()
+        // Lay the reader out at full size first. A transform set before the window sizes its
+        // root view leaves the reader off screen, with its empty window covering the app and
+        // taking every tap (build 182).
+        window.layoutIfNeeded()
+        host.view.frame = window.bounds
+        host.view.transform = CGAffineTransform(translationX: 0, y: window.bounds.height)
         UIView.animate(withDuration: 0.34, delay: 0, usingSpringWithDamping: 1, initialSpringVelocity: 0, options: [.allowUserInteraction]) {
             host.view.transform = .identity
-        } completion: { _ in completion() }
+        } completion: { _ in
+            host.view.transform = .identity
+            if host.view.frame != window.bounds { host.view.frame = window.bounds }
+            completion()
+        }
     }
 
     /// Closes the window holding this reader (if it's still open).
