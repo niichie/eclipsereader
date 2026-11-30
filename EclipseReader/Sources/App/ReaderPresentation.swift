@@ -37,6 +37,15 @@ final class ReaderHostingController: UIHostingController<AnyView> {
     override var childForInterfaceOrientationLock: UIViewController? { nil }
 }
 
+/// A reader's window. A tap that lands on the window itself rather than on the reader (only
+/// possible if the reader isn't covering it) goes through to the app instead of being swallowed.
+final class ReaderWindow: UIWindow {
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        let hit = super.hitTest(point, with: event)
+        return hit === self ? nil : hit
+    }
+}
+
 /// Shows readers in a window of their own above the app, sliding up like a full-screen cover.
 @MainActor
 enum ReaderWindows {
@@ -44,7 +53,7 @@ enum ReaderWindows {
     static var isShowing: Bool { !open.isEmpty }
 
     static func show(_ host: ReaderHostingController, in scene: UIWindowScene, completion: @escaping () -> Void = {}) {
-        let window = UIWindow(windowScene: scene)
+        let window = ReaderWindow(windowScene: scene)
         window.windowLevel = .normal + 1 + CGFloat(open.count)
         window.overrideUserInterfaceStyle = .dark
         window.backgroundColor = .clear
