@@ -108,6 +108,18 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
                 }
                 class_replaceMethod(type, lockSelector, imp_implementationWithBlock(answer), method_getTypeEncoding(method))
             }
+            // SwiftUI's root hands the lock question down to its own child screens
+            // (childForInterfaceOrientationLock), and the last of them says "not locked". While the
+            // reader holds the lock, the root keeps the question and answers it itself.
+            let childSelector = #selector(getter: UIViewController.childForInterfaceOrientationLock)
+            typealias ChildGetter = @convention(c) (AnyObject, Selector) -> UIViewController?
+            if let method = class_getInstanceMethod(type, childSelector) {
+                let original = unsafeBitCast(method_getImplementation(method), to: ChildGetter.self)
+                let answer: @convention(block) (AnyObject) -> UIViewController? = { me in
+                    heldMask == UIInterfaceOrientationMask.all.rawValue ? original(me, childSelector) : nil
+                }
+                class_replaceMethod(type, childSelector, imp_implementationWithBlock(answer), method_getTypeEncoding(method))
+            }
         }
     }
     private static var scene: UIWindowScene? {

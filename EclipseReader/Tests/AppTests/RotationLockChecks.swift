@@ -31,6 +31,7 @@ final class RotationLockChecks: XCTestCase {
         print("CHECK|lock|root \(String(describing: type(of: root)).prefix(40)) orientation \(scene.effectiveGeometry.interfaceOrientation.rawValue) locked \(scene.effectiveGeometry.isInterfaceOrientationLocked)")
 
         OrientationLock.hold()
+        print("CHECK|lock|while held the root hands the question to: \(root.childForInterfaceOrientationLock.map { String(describing: type(of: $0)) } ?? "nobody (answers itself)")")
         let onLibrary = try await systemLocked()
         print("CHECK|lock|held on the library: \(onLibrary), root answers \(root.prefersInterfaceOrientationLocked), mask \(root.supportedInterfaceOrientations.rawValue)")
         OrientationLock.release()
@@ -58,5 +59,6 @@ final class RotationLockChecks: XCTestCase {
         XCTAssertTrue(inReader, "iOS didn't lock rotation while the reader was showing")
         XCTAssertFalse(releasedReader, "the lock stayed on after leaving it in the reader")
         XCTAssertEqual(root.supportedInterfaceOrientations, .all, "the library turns freely again")
+        XCTAssertNotNil(root.childForInterfaceOrientationLock, "SwiftUI's own hand-off is back once released")
     }
 }
