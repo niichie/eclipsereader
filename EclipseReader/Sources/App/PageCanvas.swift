@@ -655,7 +655,7 @@ final class PageCanvasController: UIViewController {
 }
 
 /// Long-press a page: share it, save it to Photos, or make it the series cover.
-extension ZoomPageView: UIEditMenuInteractionDelegate {
+extension ZoomPageView: @preconcurrency UIEditMenuInteractionDelegate {
     @objc func showPageMenu(_ gesture: UILongPressGestureRecognizer) {
         guard gesture.state == .began, imageView.image != nil else { return }
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
