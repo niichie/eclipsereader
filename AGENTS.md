@@ -93,6 +93,7 @@ More detail on the bigger types:
 | `WebsiteView.swift` | `WebsiteBrowser` (WKWebView, default persistent data store, downloads) |
 | `WebRendering.swift` | `PageRenderer`: off-screen WebKit render for script-built pages; shares the browser's data store |
 | `OfflineStore.swift` | Downloads (novel chapters are stored as one JSON “page”) and custom covers |
+| `ReaderPresentation.swift` | `readerCover`: readers open as the root of their own `UIWindow` (`ReaderWindows`). iOS 26+ asks a window's root screen about the rotation lock; SwiftUI's root forwards `childForInterfaceOrientationLock` to its own screens (which say "not locked") and never asks a presented screen. `RotationLockChecks` reads `effectiveGeometry.isInterfaceOrientationLocked` to prove the lock takes |
 | `AniList.swift`, `TranslateFeature.swift`, `Integrations.swift` | AniList tracking, manga OCR translation, Siri/Handoff/keyboard/controller |
 
 More detail on the bigger App types:
