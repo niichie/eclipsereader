@@ -35,6 +35,11 @@ final class ReaderHostingController: UIHostingController<AnyView> {
     /// Answer the lock question here rather than passing it to SwiftUI's inner screens.
     @available(iOS 26.0, *)
     override var childForInterfaceOrientationLock: UIViewController? { nil }
+    override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {
+        let old = view.bounds.size
+        super.viewWillTransition(to: size, with: coordinator)
+        OrientationLock.screenChanged(from: old, to: size)
+    }
 }
 
 /// A reader's window. A tap that lands on the window itself rather than on the reader (only

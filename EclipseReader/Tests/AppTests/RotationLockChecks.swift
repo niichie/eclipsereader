@@ -57,4 +57,35 @@ final class RotationLockChecks: XCTestCase {
         XCTAssertFalse(afterClose, "closing the reader didn't let go of the lock")
         XCTAssertEqual(OrientationLock.mask, .all)
     }
+
+    func testFoldingRepicksTheLock() async throws {
+        // Turning the same screen isn't a new screen; the Duo's front and inner screens are.
+        XCTAssertFalse(OrientationLock.isDifferentScreen(from: CGSize(width: 393, height: 852), to: CGSize(width: 852, height: 393)))
+        XCTAssertFalse(OrientationLock.isDifferentScreen(from: CGSize(width: 393, height: 852), to: CGSize(width: 393, height: 840)))
+        XCTAssertTrue(OrientationLock.isDifferentScreen(from: CGSize(width: 393, height: 852), to: CGSize(width: 780, height: 900)))
+        XCTAssertTrue(OrientationLock.isDifferentScreen(from: CGSize(width: 900, height: 780), to: CGSize(width: 852, height: 393)))
+
+        guard #available(iOS 26.0, *), let scene else { throw XCTSkip("The lock preference is iOS 26+") }
+        let reader = ReaderHostingController(rootView: AnyView(Color.black.ignoresSafeArea()))
+        ReaderWindows.show(reader, in: scene)
+        try await Task.sleep(for: .seconds(1))
+        OrientationLock.hold()
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertNotEqual(OrientationLock.mask, .all)
+        // An unfold: the lock lets go at once, then holds again on the new screen.
+        OrientationLock.screenChanged(from: CGSize(width: 393, height: 852), to: CGSize(width: 780, height: 900))
+        XCTAssertEqual(OrientationLock.mask, .all, "lets go while the new screen settles")
+        let during = try await systemLocked(after: 0.3)
+        let after = try await systemLocked(after: 1.5)
+        print("CHECK|lock|unfold: while settling \(during), after \(after), holding \(OrientationLock.heldName)")
+        XCTAssertNotEqual(OrientationLock.mask, .all, "holds again on the new screen")
+        XCTAssertTrue(after)
+        // Turning the lock off while it's settling wins.
+        OrientationLock.screenChanged(from: CGSize(width: 780, height: 900), to: CGSize(width: 393, height: 852))
+        OrientationLock.release()
+        try await Task.sleep(for: .seconds(1.5))
+        XCTAssertEqual(OrientationLock.mask, .all, "a lock turned off while settling stays off")
+        ReaderWindows.close(reader)
+        try await Task.sleep(for: .seconds(0.6))
+    }
 }

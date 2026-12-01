@@ -78,7 +78,13 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         return scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
     }
+    /// The reader wants the lock on (it stays wanted while the lock is re-picked after a fold).
+    private static var wanted = false
+    private static var rehold: Task<Void, Never>?
+
     static func hold() {
+        wanted = true
+        rehold?.cancel(); rehold = nil
         guard let scene else { return }
         mask = switch scene.effectiveGeometry.interfaceOrientation {
         case .portrait: .portrait
@@ -90,9 +96,32 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         refresh(scene)
     }
     static func release() {
+        wanted = false
+        rehold?.cancel(); rehold = nil
         guard mask != .all else { return }
         mask = .all
         if let scene { refresh(scene) }
+    }
+    /// Folding or unfolding the Duo moves the app to the other screen. "Portrait" on the front screen
+    /// is sideways on the inner one, so holding the old orientation would turn the page on its side.
+    /// Instead let go, let the new screen settle the way the phone is held, and hold that.
+    static func screenChanged(from old: CGSize, to new: CGSize) {
+        guard wanted, mask != .all, isDifferentScreen(from: old, to: new), let scene else { return }
+        mask = .all
+        refresh(scene)
+        rehold?.cancel()
+        rehold = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled, wanted, mask == .all else { return }
+            hold()
+        }
+    }
+    /// A size change that isn't just the same screen turned (width and height swapped) means
+    /// another screen, or a different-sized window.
+    static func isDifferentScreen(from old: CGSize, to new: CGSize) -> Bool {
+        guard old.width > 0, old.height > 0, new.width > 0, new.height > 0 else { return false }
+        let a = [old.width, old.height].sorted(), b = [new.width, new.height].sorted()
+        return abs(a[0] - b[0]) > 24 || abs(a[1] - b[1]) > 24
     }
     /// What the lock is holding, for the reader's message.
     static var heldName: String {
