@@ -73,6 +73,7 @@ final class ReaderContainerController: UIViewController, UIPageViewControllerDat
                 // (slider, chapter change) are instantaneous.
                 let adjacent = abs(index - displayed.groupIndex) == 1 && !UIAccessibility.isReduceMotionEnabled
                 if adjacent {
+                    pageTurnTap()
                     turning = true
                     pager.setViewControllers([canvas(index)], direction: dir, animated: true) { [weak self] _ in
                         MainActor.assumeIsolated {
@@ -188,7 +189,19 @@ final class ReaderContainerController: UIViewController, UIPageViewControllerDat
     func pageViewController(_ pageViewController: UIPageViewController, viewControllerAfter viewController: UIViewController) -> UIViewController? {
         adjacent(viewController, swipeLeft: true)
     }
-    func pageViewController(_ pageViewController: UIPageViewController, willTransitionTo pendingViewControllers: [UIViewController]) { turning = true }
+    func pageViewController(_ pageViewController: UIPageViewController, willTransitionTo pendingViewControllers: [UIViewController]) {
+        turning = true
+        turnFeel.prepare()
+    }
+    /// A light tap of the Taptic Engine as a page turns (Settings › Reader › Page-turn haptics).
+    private lazy var turnFeel: UIImpactFeedbackGenerator = {
+        if #available(iOS 17.5, *) { return UIImpactFeedbackGenerator(style: .light, view: view) }
+        return UIImpactFeedbackGenerator(style: .light)
+    }()
+    private func pageTurnTap() {
+        guard UserDefaults.standard.object(forKey: "pageHaptics") as? Bool ?? true else { return }
+        turnFeel.impactOccurred(intensity: 0.9)
+    }
     func pageViewController(_ pageViewController: UIPageViewController, didFinishAnimating finished: Bool,
                             previousViewControllers: [UIViewController], transitionCompleted completed: Bool) {
         guard pageViewController === pager else { return }
@@ -196,6 +209,7 @@ final class ReaderContainerController: UIViewController, UIPageViewControllerDat
         if completed, let visible = pageViewController.viewControllers?.first as? PageCanvasController {
             current = visible.group.id
             prefetchAhead()
+            pageTurnTap()
         }
         if let update = pendingUpdate {
             pendingUpdate = nil

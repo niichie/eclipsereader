@@ -36,9 +36,12 @@ final class ReaderHostingController: UIHostingController<AnyView> {
     @available(iOS 26.0, *)
     override var childForInterfaceOrientationLock: UIViewController? { nil }
     override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {
-        let old = view.bounds.size
         super.viewWillTransition(to: size, with: coordinator)
-        OrientationLock.screenChanged(from: old, to: size)
+        coordinator.animate(alongsideTransition: nil) { _ in OrientationLock.screenMayHaveChanged() }
+    }
+    override func traitCollectionDidChange(_ previous: UITraitCollection?) {
+        super.traitCollectionDidChange(previous)
+        OrientationLock.screenMayHaveChanged()
     }
 }
 

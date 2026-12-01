@@ -72,8 +72,11 @@ final class RotationLockChecks: XCTestCase {
         OrientationLock.hold()
         try await Task.sleep(for: .seconds(1))
         XCTAssertNotEqual(OrientationLock.mask, .all)
+        // Resizing on the same screen never re-picks (that looped on the Duo).
+        OrientationLock.screenMayHaveChanged()
+        XCTAssertNotEqual(OrientationLock.mask, .all, "same physical screen: the lock stays")
         // An unfold: the lock lets go at once, then holds again on the new screen.
-        OrientationLock.screenChanged(from: CGSize(width: 393, height: 852), to: CGSize(width: 780, height: 900))
+        OrientationLock.repick(scene)
         XCTAssertEqual(OrientationLock.mask, .all, "lets go while the new screen settles")
         let during = try await systemLocked(after: 0.3)
         let after = try await systemLocked(after: 1.5)
@@ -81,7 +84,7 @@ final class RotationLockChecks: XCTestCase {
         XCTAssertNotEqual(OrientationLock.mask, .all, "holds again on the new screen")
         XCTAssertTrue(after)
         // Turning the lock off while it's settling wins.
-        OrientationLock.screenChanged(from: CGSize(width: 780, height: 900), to: CGSize(width: 393, height: 852))
+        OrientationLock.repick(scene)
         OrientationLock.release()
         try await Task.sleep(for: .seconds(1.5))
         XCTAssertEqual(OrientationLock.mask, .all, "a lock turned off while settling stays off")

@@ -226,10 +226,8 @@ struct ReaderView: View {
                     lastActivity = Date(); UIApplication.shared.isIdleTimerDisabled = keepScreenOn
                     if rotationLocked { OrientationLock.hold() }
                 }
-                // A soft tap of the Taptic Engine for each page turn, like paper under the thumb.
-                .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.55), trigger: page) { _, _ in
-                    haptics && effective.mode == .paged
-                }
+                // Page-turn haptics come from the page turner itself (ReaderContainerController),
+                // at the moment the page lands.
                 .sheet(isPresented: $settings) {
                     NavigationStack {
                         Form {

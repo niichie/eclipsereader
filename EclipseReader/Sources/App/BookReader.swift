@@ -643,7 +643,7 @@ struct BookReaderView: View {
         .onChange(of: phase) { _, now in if now != .active { logTime() } else { lastActivity = Date() } }
         .onAppear { lastActivity = Date(); UIApplication.shared.isIdleTimerDisabled = keepScreenOn }
         .onDisappear { speaker.stop(); logTime(); UIApplication.shared.isIdleTimerDisabled = false }
-        .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.5), trigger: page) { _, _ in haptics }
+        .sensoryFeedback(.impact(weight: .light, intensity: 0.9), trigger: page) { _, _ in haptics }
         .sheet(isPresented: $passageTools) {
             if let typeset {
                 PassageTools(book: typeset, page: page, sections: typeset.sections.count, title: sectionTitle, jump: { section, offset in

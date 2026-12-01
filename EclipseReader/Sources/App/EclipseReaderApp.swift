@@ -93,8 +93,11 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         case .landscapeRight: .landscapeRight
         default: .all
         }
+        heldScreen = scene.screen.nativeBounds.size
         refresh(scene)
     }
+    /// The physical screen the lock was taken on (its pixel size never changes with rotation).
+    private static var heldScreen: CGSize = .zero
     static func release() {
         wanted = false
         rehold?.cancel(); rehold = nil
@@ -104,20 +107,25 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     }
     /// Folding or unfolding the Duo moves the app to the other screen. "Portrait" on the front screen
     /// is sideways on the inner one, so holding the old orientation would turn the page on its side.
-    /// Instead let go, let the new screen settle the way the phone is held, and hold that.
-    static func screenChanged(from old: CGSize, to new: CGSize) {
-        guard wanted, mask != .all, isDifferentScreen(from: old, to: new), let scene else { return }
+    /// Instead let go, let the new screen settle the way the phone is held, and hold that — once.
+    /// Only a change of physical screen counts (its pixel size), never the window resizing, so this
+    /// can't loop.
+    static func screenMayHaveChanged() {
+        guard wanted, mask != .all, rehold == nil, let scene else { return }
+        let now = scene.screen.nativeBounds.size
+        guard isDifferentScreen(from: heldScreen, to: now) else { return }
+        repick(scene)
+    }
+    static func repick(_ scene: UIWindowScene) {
         mask = .all
         refresh(scene)
-        rehold?.cancel()
         rehold = Task { @MainActor in
             try? await Task.sleep(for: .seconds(1))
-            guard !Task.isCancelled, wanted, mask == .all else { return }
+            guard !Task.isCancelled, wanted, mask == .all else { rehold = nil; return }
             hold()
         }
     }
-    /// A size change that isn't just the same screen turned (width and height swapped) means
-    /// another screen, or a different-sized window.
+    /// A size change that isn't just the same screen turned (width and height swapped).
     static func isDifferentScreen(from old: CGSize, to new: CGSize) -> Bool {
         guard old.width > 0, old.height > 0, new.width > 0, new.height > 0 else { return false }
         let a = [old.width, old.height].sorted(), b = [new.width, new.height].sorted()

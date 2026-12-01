@@ -430,7 +430,7 @@ struct NovelReaderView: View {
             if !Syosetu.handles(chapter.url), let id = series?.id, NovelTranslator.isAlways(id) { translator.active = true }
         }
         .onDisappear { speaker.stop(); logTime(); UIApplication.shared.isIdleTimerDisabled = false; pager.beyondEnd = nil }
-        .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.5), trigger: page) { _, _ in haptics }
+        .sensoryFeedback(.impact(weight: .light, intensity: 0.9), trigger: page) { _, _ in haptics }
         .novelTranslationRunner(translator)
         .onChange(of: translator.status) { _, now in if let now { show(now) } }
         // A translation arrived: set the chapter again in the new language.
