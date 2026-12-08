@@ -12,7 +12,7 @@ There is no local toolchain assumption. Everything is checked through GitHub Act
 
 | Workflow | When | What it does |
 |---|---|---|
-| `main.yml` (“Build eclipsereader IPA”) | Every push; `v*` tags | Runs the Core tests (`swift test`, SwiftPM package `ReaderCore`), then the xcodegen project, then the unsigned IPA artifact `EclipseReader-unsigned-IPA`. A `v*` tag also publishes a GitHub Release. |
+| `main.yml` (“Build eclipsereader IPA”) | Every push; `v*` tags | Runs the Core tests (`swift test`, SwiftPM package `ReaderCore`), then the xcodegen project, then the unsigned IPA artifact `EclipseReader-<version>-<build>`. A `v*` tag also publishes a GitHub Release. |
 | `probe.yml` (“Probe sources”) | Manual; input `filter` | Runs `LiveProbeTests` with `LIVE_PROBE=1` against the live sites. Output lines are `PROBE\|OK/FAIL\|…` and `DUMP\|…`. |
 | `device-checks.yml` (“Device checks”) | Manual; input `only` (comma-separated `-only-testing` ids) | Runs the hosted app tests (`EclipseReaderAppTests`) on an iPhone simulator. On failure it prints the error grep, the log tail and parsed `.ips` crash reports. |
 
@@ -162,4 +162,4 @@ Comic Book Plus answers directly.
 
 ## Where the latest IPA is
 
-Actions › latest green “Build eclipsereader IPA” run › artifact `EclipseReader-unsigned-IPA` (zip containing the `.ipa`). Sideload it with AltStore, SideStore or Sideloadly.
+Actions › latest green “Build eclipsereader IPA” run › artifact `EclipseReader-<version>-<build>` (zip containing `EclipseReader-<version>-<build>.ipa`). Sideload it with AltStore, SideStore or Sideloadly.

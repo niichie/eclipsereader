@@ -70,11 +70,18 @@ jobs:
           python3 scripts/package_ipa.py "$APP" "$GITHUB_WORKSPACE/EclipseReader-unsigned.ipa"
           shasum -a 256 "$GITHUB_WORKSPACE/EclipseReader-unsigned.ipa"
 
+      - name: Name the download after the version and build
+        run: |
+          VERSION=$(python3 -c "import json;print(json.load(open('EclipseReader/project.json'))['settings']['base']['MARKETING_VERSION'])" 2>/dev/null || echo app)
+          NAME="EclipseReader-${VERSION}-${{ github.run_number }}"
+          echo "IPA_NAME=$NAME" >> "$GITHUB_ENV"
+          cp EclipseReader-unsigned.ipa "$NAME.ipa"
+
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: EclipseReader-unsigned-IPA
-          path: EclipseReader-unsigned.ipa
+          name: ${{ env.IPA_NAME }}
+          path: ${{ env.IPA_NAME }}.ipa
           if-no-files-found: error
 
       - name: Publish GitHub release (version tags only)
