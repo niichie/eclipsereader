@@ -53,6 +53,16 @@ final class ScreenTourChecks: XCTestCase {
         attachment.lifetime = .keepAlways
         add(attachment)
         print("CHECK|tour|\(attachment.name ?? name) \(Int(window.bounds.width))x\(Int(window.bounds.height))")
+        // Also into the log, compressed, so the pictures can be read without downloading the artifact.
+        if let jpeg = image.jpegData(compressionQuality: 0.45) {
+            let text = jpeg.base64EncodedString()
+            var index = text.startIndex
+            while index < text.endIndex {
+                let end = text.index(index, offsetBy: 3000, limitedBy: text.endIndex) ?? text.endIndex
+                print("CHECK|shot|\(String(format: "%02d", number))|\(text[index..<end])")
+                index = end
+            }
+        }
     }
 
     func testTour() async throws {
