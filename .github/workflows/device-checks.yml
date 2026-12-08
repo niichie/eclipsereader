@@ -67,6 +67,21 @@ jobs:
             done
             exit 1
           fi
+      - name: Export screenshots
+        if: always()
+        working-directory: EclipseReader
+        run: |
+          if [ -d checks.xcresult ]; then
+            mkdir -p screens
+            xcrun xcresulttool export attachments --path checks.xcresult --output-path screens 2>&1 | tail -3 || true
+            ls screens | head -80
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens
+          path: EclipseReader/screens
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         if: always()
         with:

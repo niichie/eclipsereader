@@ -17,6 +17,8 @@ struct ReaderView: View {
     @State private var loading = true
     @State private var failure: String?
     @State private var controls = true
+    /// The NEXT chapter pill on the last page (shown for a few seconds after you get there).
+    @State private var nextOffer = false
     @State private var settings = false
     @State private var website = false
     @State private var end = false
@@ -159,8 +161,10 @@ struct ReaderView: View {
                     }
                     if showBars && !pages.isEmpty {
                         navigationBar(groups: groups).transition(.move(edge: .bottom).combined(with: .opacity))
-                    } else if !pages.isEmpty, page >= pages.count - 1, let next = library.next(after: chapter) {
-                        // Reached the end: offer the next chapter right where your thumb is.
+                    } else if !pages.isEmpty, nextOffer, page >= pages.count - 1, let next = library.next(after: chapter) {
+                        // Reached the end: offer the next chapter right where your thumb is, for a few
+                        // seconds only, so the art and notes at the bottom of the last page stay visible.
+                        // (Tap the page for the controls' Next chapter button any time.)
                         Button {
                             library.record(chapter, page: max(0, publishedCount - 1), count: publishedCount, completed: true)
                             open(next)
@@ -197,6 +201,13 @@ struct ReaderView: View {
                 .statusBarHidden(!showBars)
                 .persistentSystemOverlays(showBars ? .automatic : .hidden)
                 .animation(.snappy(duration: 0.22), value: showBars)
+                .animation(.easeInOut(duration: 0.3), value: nextOffer)
+                .task(id: "\(chapter.id)|\(!pages.isEmpty && page >= pages.count - 1)") {
+                    guard !pages.isEmpty, page >= pages.count - 1 else { nextOffer = false; return }
+                    nextOffer = true
+                    do { try await Task.sleep(for: .seconds(4)) } catch { return }
+                    nextOffer = false
+                }
                 .task(id: "\(chapter.id)-\(retry)") { await load() }
                 .task(id: prefetchKey) {
                     guard phase == .active, !pages.isEmpty else { return }

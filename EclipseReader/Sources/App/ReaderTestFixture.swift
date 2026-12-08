@@ -7,7 +7,9 @@ import UniformTypeIdentifiers
 /// tour (`--demo-library`). Every image is drawn on the fly, so nothing copyrighted is bundled.
 struct ReaderTestFixture: MangaSource, HTTPTransport {
     static let chapter = Chapter(url: URL(string: "https://example.invalid/fixture")!, title: "Layout test", number: "1")
-    static var demo: Bool { ProcessInfo.processInfo.arguments.contains("--demo-library") }
+    static var demo: Bool { forced || ProcessInfo.processInfo.arguments.contains("--demo-library") }
+    /// Set by the in-app screenshot tour (ScreenTourChecks) to build a demo library without relaunching.
+    nonisolated(unsafe) static var forced = false
     init() {}
 
     func chapters() async throws -> [Chapter] {

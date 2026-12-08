@@ -1,0 +1,98 @@
+import XCTest
+import SwiftUI
+@testable import EclipseReader
+
+/// Pictures of every main screen, made inside the app with the offline demo library (no network,
+/// nothing copyrighted). The device-checks workflow exports them as the "screens" artifact so the
+/// whole UI can be looked over. Runs only when asked for (`EclipseReaderAppTests/ScreenTourChecks`).
+@MainActor
+final class ScreenTourChecks: XCTestCase {
+    private var model: LibraryModel!
+    private var previous: LibraryModel?
+    private var number = 0
+
+    private var scene: UIWindowScene {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        return scenes.first { $0.activationState == .foregroundActive } ?? scenes[0]
+    }
+
+    override func setUp() async throws {
+        previous = LibraryModel.current
+        ReaderTestFixture.forced = true
+        model = LibraryModel()
+    }
+    override func tearDown() async throws {
+        ReaderTestFixture.forced = false
+        LibraryModel.current = previous
+    }
+
+    private func show<V: View>(_ name: String, wait seconds: Double = 2, extra: [(String, Double)] = [], _ view: V) async throws {
+        let window = UIWindow(windowScene: scene)
+        window.frame = scene.coordinateSpace.bounds
+        window.windowLevel = .normal + 5
+        window.overrideUserInterfaceStyle = .dark
+        window.rootViewController = UIHostingController(rootView: AnyView(view.environmentObject(model).preferredColorScheme(.dark)))
+        window.makeKeyAndVisible()
+        try await Task.sleep(for: .seconds(seconds))
+        snap(name, window)
+        for (label, wait) in extra {
+            try await Task.sleep(for: .seconds(wait))
+            snap("\(name) \(label)", window)
+        }
+        window.isHidden = true
+        window.rootViewController = nil
+    }
+
+    private func snap(_ name: String, _ window: UIWindow) {
+        number += 1
+        let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+            _ = window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        let attachment = XCTAttachment(image: image)
+        attachment.name = String(format: "%02d %@", number, name)
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        print("CHECK|tour|\(attachment.name ?? name) \(Int(window.bounds.width))x\(Int(window.bounds.height))")
+    }
+
+    func testTour() async throws {
+        let moon = try XCTUnwrap(model.series(id: "web-demo-moon"))
+        let solo = try XCTUnwrap(model.series(id: "web-demo-solo"))
+
+        try await show("library", wait: 3, RootView())
+        try await show("series manga", NavigationStack { SeriesView(seriesID: moon.id, reader: .constant(nil)) })
+        try await show("series manhwa", NavigationStack { SeriesView(seriesID: solo.id, reader: .constant(nil)) })
+
+        // Reader: mid-chapter, then the last page (the NEXT pill must go away after a few seconds).
+        try await show("reader manga", wait: 3, extra: [("clean", 4)], ReaderView(chapter: moon.chapters[20]))
+        let last = moon.chapters[22]
+        model.state.record(last, page: 17, count: 18)
+        try await show("reader last page", wait: 2.5, extra: [("after 6s", 4)], ReaderView(chapter: last))
+        try await show("reader manhwa", wait: 3, extra: [("clean", 4)], ReaderView(chapter: solo.chapters[2]))
+
+        try await show("updates", NavigationStack { UpdatesView() })
+        try await show("history", NavigationStack { HistoryView() })
+        try await show("browse", wait: 3, NavigationStack { BrowseView() })
+        try await show("settings", NavigationStack { SettingsView() })
+        try await show("settings reader", NavigationStack { ReaderSettingsPage() })
+        try await show("settings library", NavigationStack { LibrarySettingsPage() })
+        try await show("settings downloads", NavigationStack { DownloadSettingsPage() })
+        try await show("settings backup", NavigationStack { BackupSettingsPage() })
+        try await show("settings tracking", NavigationStack { TrackingSettingsPage() })
+        try await show("settings storage", NavigationStack { StorageSettingsPage() })
+        try await show("settings privacy", NavigationStack { PrivacySettingsPage() })
+        try await show("settings browser", NavigationStack { BrowserSettingsPage() })
+        try await show("settings categories", NavigationStack { CategoriesPage() })
+        try await show("settings about", NavigationStack { AboutPage() })
+        try await show("stats", NavigationStack { StatsPage() })
+        try await show("sources", NavigationStack { SourcesPage() })
+        try await show("guide", NavigationStack { GuideView() })
+
+        try await show("add manga", AddMangaView { _ in })
+        try await show("import library", MihonImportSheet())
+        try await show("tracking sheet", AniListLinkSheet(series: moon))
+        try await show("library options", LibraryOptionsSheet(openSeries: .constant(nil)))
+        try await show("bookmarks", BookmarksSheet { _ in })
+        try await show("search", wait: 3, GlobalSearchSheet(query: "blade"))
+    }
+}
