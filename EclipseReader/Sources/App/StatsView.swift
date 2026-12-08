@@ -28,7 +28,8 @@ struct StatsPage: View {
             Section {
                 HStack(spacing: 0) {
                     stat(Self.duration(week.reduce(0.0) { $0 + $1.minutes }), "this week")
-                    stat("\(week.reduce(0) { $0 + $1.finished })", "chapters this week")
+                    let finished = week.reduce(0) { $0 + $1.finished }
+                    stat("\(finished)", finished == 1 ? "chapter this week" : "chapters this week")
                     stat("\(streak)", "day streak")
                 }
                 .listRowBackground(Color.clear)

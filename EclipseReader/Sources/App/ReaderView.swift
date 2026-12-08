@@ -132,7 +132,8 @@ struct ReaderView: View {
                                     split(index)
                                 } else if ratio > 1.15 && effective.detectWidePages { wide.insert(index) }
                                 if ratio < 0.36 { tallPages += 1; if tallPages >= 3 || pages.count == 1 { markWebtoon() } }
-                            })
+                            },
+                            beyondEnd: { end = true })
                     }
                     Color(red: 1.0, green: 0.62, blue: 0.32).opacity(warmth).blendMode(.multiply).allowsHitTesting(false)
                     Color.black.opacity(dimming).allowsHitTesting(false)
@@ -721,6 +722,7 @@ struct ReaderSurface: UIViewControllerRepresentable {
     @Binding var page: Int
     let tap: (CGFloat) -> Void
     let dimensions: (Int, Double) -> Void
+    var beyondEnd: (() -> Void)? = nil
     func makeUIViewController(context: Context) -> ReaderContainerController {
         let controller = ReaderContainerController()
         handle.controller = controller
@@ -729,7 +731,7 @@ struct ReaderSurface: UIViewControllerRepresentable {
     func updateUIViewController(_ vc: ReaderContainerController, context: Context) {
         vc.configure(pages: pages, groups: groups, chapter: chapter, pipeline: pipeline,
                      preferences: preferences, page: page,
-                     changed: { page = $0 }, tap: tap, dimensions: dimensions)
+                     changed: { page = $0 }, tap: tap, dimensions: dimensions, beyondEnd: beyondEnd)
     }
 }
 

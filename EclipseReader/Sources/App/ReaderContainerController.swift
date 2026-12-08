@@ -2,13 +2,15 @@ import UIKit
 
 @MainActor
 final class ReaderContainerController: UIViewController, UIPageViewControllerDataSource, UIPageViewControllerDelegate,
-    UICollectionViewDataSource, UICollectionViewDelegateFlowLayout {
+    UICollectionViewDataSource, UICollectionViewDelegateFlowLayout, UIGestureRecognizerDelegate {
     private var pages: [MangaPage] = []
     private var groups: [PageGroup] = []
     private var chapter: Chapter?
     private var pipeline: ImagePipeline?
     private var preferences = ReaderPreferences()
     private var changed: ((Int) -> Void)?
+    /// Swiping on past the last page (or dragging past the end of a strip).
+    private var beyondEnd: (() -> Void)?
     private var tapped: ((CGFloat) -> Void)?
     private var dimensions: ((Int, Double) -> Void)?
     private var pager: UIPageViewController?
@@ -33,9 +35,10 @@ final class ReaderContainerController: UIViewController, UIPageViewControllerDat
     }
     func configure(pages: [MangaPage], groups: [PageGroup], chapter: Chapter, pipeline: ImagePipeline,
                    preferences: ReaderPreferences, page: Int, changed: @escaping (Int) -> Void,
-                   tap: @escaping (CGFloat) -> Void, dimensions: @escaping (Int, Double) -> Void) {
+                   tap: @escaping (CGFloat) -> Void, dimensions: @escaping (Int, Double) -> Void,
+                   beyondEnd: (() -> Void)? = nil) {
         loadViewIfNeeded()
-        self.changed = changed; tapped = tap; self.dimensions = dimensions
+        self.changed = changed; tapped = tap; self.dimensions = dimensions; self.beyondEnd = beyondEnd
         let key = "\(chapter.id)|\(preferences.mode)|\(preferences.transition)|\(preferences.direction)|\(preferences.advanceOnLeftSwipe)|\(preferences.fit)|\(preferences.doubleTapZoom)|\(preferences.trimMargins ?? true)|\(preferences.quality?.rawValue ?? "auto")|\(preferences.verticalGap ?? false)|\(preferences.enhance ?? true)|\(preferences.guided ?? false)|\(groups.map(\.indices))"
         // Freeze the presented data source until UIKit completes the interactive turn.
         // A late image size or a resize can otherwise change group indices mid-gesture.
@@ -148,7 +151,24 @@ final class ReaderContainerController: UIViewController, UIPageViewControllerDat
             addChild(controller); controller.view.frame = view.bounds
             controller.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
             view.addSubview(controller.view); controller.didMove(toParent: self); pager = controller
+            // A forward swipe on the last page has nowhere to go in the pager: offer the next chapter.
+            let swipe = UISwipeGestureRecognizer(target: self, action: #selector(swipedForward(_:)))
+            swipe.direction = preferences.advanceOnLeftSwipe ? .left : .right
+            swipe.delegate = self
+            controller.view.addGestureRecognizer(swipe)
         }
+    }
+    @objc private func swipedForward(_ gesture: UISwipeGestureRecognizer) {
+        guard gesture.state == .ended, !turning, let last = groups.last, last.indices.contains(current) else { return }
+        beyondEnd?()
+    }
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                           shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+    func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
+        // Pulling a strip up past its end offers the next chapter.
+        guard scrollView === collection, scrollView.contentSize.height > 0 else { return }
+        let past = scrollView.contentOffset.y + scrollView.bounds.height - scrollView.contentSize.height
+        if past > 90 { beyondEnd?() }
     }
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
