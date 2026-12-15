@@ -104,6 +104,7 @@ public struct LinkedSource: Sendable {
         if chapters.count < 2 && extraChapters.count >= chapters.count { chapters = extraChapters }
         if pages.isEmpty && looksLikeListing(html: html, url: url, chapters: chapters) { throw SourceError.listing }
         if pages.isEmpty && chapters.count < 1 { throw SourceError.unsupportedStructure }
+        chapters = ChapterOrder.relabelAddressNames(chapters)
         let title = seriesTitle(in: html) ?? url.host ?? "Manga"
         let here = key(url)
         if !pages.isEmpty, chapters.count <= 3, !chapters.contains(where: { key($0.url) == here }) {
