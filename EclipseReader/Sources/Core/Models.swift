@@ -383,9 +383,13 @@ public struct LibraryState: Codable, Sendable {
 
 public struct PageGroup: Equatable, Identifiable, Sendable {
     public let indices: [Int]
+    /// A spread whose halves join the other way round from the reading direction (a title drawn
+    /// left to right across a right-to-left book, for example): shown so the picture joins.
+    public var flipped = false
+    public init(indices: [Int], flipped: Bool = false) { self.indices = indices; self.flipped = flipped }
     public var id: Int { indices[0] }
     public func displayOrder(_ direction: ReadingDirection) -> [Int] {
-        direction == .rightToLeft ? Array(indices.reversed()) : indices
+        (direction == .rightToLeft) != flipped ? Array(indices.reversed()) : indices
     }
 }
 public enum ReadingOrder {
@@ -398,12 +402,24 @@ public enum ReadingOrder {
     /// `shifted` moves the pairing by one page: the first page that would start a pair is shown
     /// on its own, so every pair after it starts one page later (for volumes that open with a
     /// cover or credits page and would otherwise split each double-page spread).
-    public static func groups(count: Int, landscape: Bool, spreads: Bool, wide: Set<Int>, shifted: Bool = false) -> [PageGroup] {
+    /// `joined`: pages i that form one picture with page i + 1 (found by SpreadSeam), with whether
+    /// the pair is flipped. They are always paired together, whatever the usual pairing would do.
+    public static func groups(count: Int, landscape: Bool, spreads: Bool, wide: Set<Int>, shifted: Bool = false,
+                              joined: [Int: Bool] = [:]) -> [PageGroup] {
         var result: [PageGroup] = []
         var i = 0
         var skip = shifted
         while i < count {
             if landscape && spreads && !wide.contains(i) && i + 1 < count && !wide.contains(i + 1) {
+                if let flipped = joined[i] {
+                    skip = false
+                    result.append(PageGroup(indices: [i, i + 1], flipped: flipped)); i += 2; continue
+                }
+                // Keep the next page free to start the picture it joins.
+                if joined[i + 1] != nil, i + 2 < count, !wide.contains(i + 2) {
+                    skip = false
+                    result.append(PageGroup(indices: [i])); i += 1; continue
+                }
                 if skip { skip = false; result.append(PageGroup(indices: [i])); i += 1; continue }
                 result.append(PageGroup(indices: [i, i + 1])); i += 2
             } else { result.append(PageGroup(indices: [i])); i += 1 }

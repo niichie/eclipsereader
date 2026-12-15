@@ -19,6 +19,12 @@ struct ReaderView: View {
     @State private var controls = true
     /// The NEXT chapter pill on the last page (shown for a few seconds after you get there).
     @State private var nextOffer = false
+    /// The page number, shown briefly after each page turn.
+    @State private var pageBadge = false
+    /// Bumped when you go past the last page, to bring the NEXT pill back for a few seconds.
+    @State private var endNonce = 0
+    /// Pages i that form one picture with page i + 1 (and whether that pair is flipped).
+    @State private var joined: [Int: Bool] = [:]
     @State private var settings = false
     @State private var website = false
     @State private var end = false
@@ -104,7 +110,7 @@ struct ReaderView: View {
         GeometryReader { geometry in
             let groups = ReadingOrder.groups(count: pages.count, landscape: ReadingOrder.canPair(width: geometry.size.width, height: geometry.size.height),
                 spreads: effective.landscapeSpreads, wide: effective.detectWidePages ? wide : [],
-                shifted: library.spreadsShifted(library.seriesID(for: chapter)))
+                shifted: library.spreadsShifted(library.seriesID(for: chapter)), joined: joined)
             let showBars = controls || failure != nil || loading
             ZStack {
                 ZStack {
@@ -160,42 +166,47 @@ struct ReaderView: View {
                         if translator.presentation == .list { TranslationPanel(model: translator) }
                         TranslationBar(model: translator) { scanNonce += 1 }
                     }
-                    if showBars && !pages.isEmpty {
-                        navigationBar(groups: groups).transition(.move(edge: .bottom).combined(with: .opacity))
-                    } else if !pages.isEmpty, nextOffer, page >= pages.count - 1, let next = library.next(after: chapter) {
-                        // Reached the end: offer the next chapter right where your thumb is, for a few
-                        // seconds only, so the art and notes at the bottom of the last page stay visible.
-                        // (Tap the page for the controls' Next chapter button any time.)
-                        Button {
-                            library.record(chapter, page: max(0, publishedCount - 1), count: publishedCount, completed: true)
-                            open(next)
-                        } label: {
-                            HStack(spacing: 10) {
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text("NEXT").font(.caption2.weight(.heavy)).tracking(1.2).foregroundStyle(.black.opacity(0.6))
-                                    Text(ChapterText.split(next.title).name).font(.subheadline.weight(.bold)).lineLimit(1)
+                    VStack(spacing: 12) {
+                        // The last page: the NEXT chapter pill shows for a few seconds when you get there,
+                        // and comes and goes with the controls when you tap the page. It never stays over
+                        // the art and notes at the bottom of the last page on its own.
+                        if !pages.isEmpty, nextOffer || showBars, page >= pages.count - 1, let next = library.next(after: chapter) {
+                            Button {
+                                library.record(chapter, page: max(0, publishedCount - 1), count: publishedCount, completed: true)
+                                open(next)
+                            } label: {
+                                HStack(spacing: 10) {
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text("NEXT").font(.caption2.weight(.heavy)).tracking(1.2).foregroundStyle(.black.opacity(0.6))
+                                        Text(ChapterText.split(next.title).name).font(.subheadline.weight(.bold)).lineLimit(1)
+                                    }
+                                    Image(systemName: "arrow.right").font(.subheadline.weight(.heavy))
                                 }
-                                Image(systemName: "arrow.right").font(.subheadline.weight(.heavy))
+                                .foregroundStyle(.black)
+                                .padding(.horizontal, 18).frame(height: 52)
+                                .background(Eclipse.highlight, in: Capsule())
+                                .shadow(color: .black.opacity(0.5), radius: 14, y: 6)
                             }
-                            .foregroundStyle(.black)
-                            .padding(.horizontal, 18).frame(height: 52)
-                            .background(Eclipse.highlight, in: Capsule())
-                            .shadow(color: .black.opacity(0.5), radius: 14, y: 6)
+                            .buttonStyle(PressableStyle())
+                            .padding(.bottom, showBars ? 0 : 18)
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
+                            .accessibilityLabel("Next chapter, \(next.title)")
                         }
-                        .buttonStyle(PressableStyle())
-                        .padding(.bottom, 18)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                        .accessibilityLabel("Next chapter, \(next.title)")
-                    } else if !pages.isEmpty && showPageNumber {
-                        // Quiet page counter while the controls are hidden, like Mihon.
-                        Text("\(page + 1) / \(pages.count)")
-                            .font(.caption.weight(.semibold)).monospacedDigit()
-                            .foregroundStyle(.white.opacity(0.85))
-                            .padding(.horizontal, 10).padding(.vertical, 4)
-                            .background(.black.opacity(0.45), in: Capsule())
-                            .padding(.bottom, 6)
-                            .allowsHitTesting(false)
-                            .accessibilityHidden(true)
+                        if showBars && !pages.isEmpty {
+                            navigationBar(groups: groups).transition(.move(edge: .bottom).combined(with: .opacity))
+                        } else if !pages.isEmpty && showPageNumber && pageBadge && !(nextOffer && page >= pages.count - 1) {
+                            // The page number shows for a moment after each turn, then gets out of the
+                            // way so it never sits over lettering.
+                            Text("\(page + 1) / \(pages.count)")
+                                .font(.caption.weight(.semibold)).monospacedDigit()
+                                .foregroundStyle(.white.opacity(0.85))
+                                .padding(.horizontal, 10).padding(.vertical, 4)
+                                .background(.black.opacity(0.45), in: Capsule())
+                                .padding(.bottom, 6)
+                                .allowsHitTesting(false)
+                                .accessibilityHidden(true)
+                                .transition(.opacity)
+                        }
                     }
                 }
             }.foregroundStyle(.white)
@@ -203,7 +214,17 @@ struct ReaderView: View {
                 .persistentSystemOverlays(showBars ? .automatic : .hidden)
                 .animation(.snappy(duration: 0.22), value: showBars)
                 .animation(.easeInOut(duration: 0.3), value: nextOffer)
-                .task(id: "\(chapter.id)|\(!pages.isEmpty && page >= pages.count - 1)") {
+                .animation(.easeInOut(duration: 0.25), value: pageBadge)
+                .onReceive(NotificationCenter.default.publisher(for: PageEdges.found)) { note in
+                    guard let id = note.object as? String, let index = pages.firstIndex(where: { $0.id == id }) else { return }
+                    findSpread(around: index)
+                }
+                .task(id: "\(chapter.id)|\(page)") {
+                    pageBadge = true
+                    do { try await Task.sleep(for: .seconds(1.6)) } catch { return }
+                    pageBadge = false
+                }
+                .task(id: "\(chapter.id)|\(!pages.isEmpty && page >= pages.count - 1)|\(endNonce)") {
                     guard !pages.isEmpty, page >= pages.count - 1 else { nextOffer = false; return }
                     nextOffer = true
                     do { try await Task.sleep(for: .seconds(4)) } catch { return }
@@ -316,17 +337,15 @@ struct ReaderView: View {
                         reader.setAutoScroll(speed)
                     }
                 }
-                .confirmationDialog("End of chapter", isPresented: $end, titleVisibility: .visible) {
-                    if let next = library.next(after: chapter) {
-                        Button("Mark read & open \(next.title)") {
-                            library.record(chapter, page: max(0, publishedCount - 1), count: publishedCount, completed: true)
-                            pages = []; loading = true; chapter = next
-                        }
+                .onChange(of: end) { _, reached in
+                    // Going past the last page brings up the NEXT pill (no menu).
+                    guard reached else { return }
+                    end = false
+                    if library.next(after: chapter) != nil {
+                        endNonce += 1
+                    } else {
+                        flash("That's the latest chapter")
                     }
-                    Button("Mark chapter read") {
-                        library.record(chapter, page: max(0, publishedCount - 1), count: publishedCount, completed: true)
-                    }
-                    Button("Keep reading", role: .cancel) {}
                 }
         }.background(Color(uiColor: (library.preferences.backdrop ?? .black).uiColor))
     }
@@ -626,7 +645,19 @@ struct ReaderView: View {
             controls.toggle()
         }
     }
+    /// Pairs the two halves of a spread when their facing edges join up (landscape, paged reading).
+    private func findSpread(around index: Int) {
+        guard effective.mode == .paged, effective.landscapeSpreads else { return }
+        for first in [index - 1, index] where first >= 0 && first + 1 < pages.count {
+            guard let a = PageEdges[pages[first].id], let b = PageEdges[pages[first + 1].id] else { continue }
+            let result = SpreadSeam.join(a, b, rightToLeft: effective.direction == .rightToLeft)
+            // A page belongs to one picture at most.
+            if let result, joined[first - 1] == nil, joined[first + 1] == nil { if joined[first] != result { joined[first] = result } }
+            else if result == nil, joined[first] != nil { joined[first] = nil }
+        }
+    }
     private func load() async {
+        joined = [:]
         stopSpeech(); scrub = nil; returnPage = nil
         loading = true; failure = nil; pages = []; wide = []; origin = []; published = []
         let requested = chapter
@@ -670,7 +701,7 @@ struct ReaderView: View {
         guard effective.mode == .paged else { return false }
         let groups = ReadingOrder.groups(count: pages.count, landscape: pairing, spreads: effective.landscapeSpreads,
                                          wide: effective.detectWidePages ? wide : [],
-                                         shifted: library.spreadsShifted(library.seriesID(for: chapter)))
+                                         shifted: library.spreadsShifted(library.seriesID(for: chapter)), joined: joined)
         return groups.last?.indices.contains(page) ?? false
     }
     /// Progress is saved against the chapter as published, so split spreads don't shift it.

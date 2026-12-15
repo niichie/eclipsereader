@@ -8,6 +8,22 @@ struct DecodedImage: @unchecked Sendable {
     let sourceRegion: CGRect
     let needsTiles: Bool
     let ratio: Double
+    /// The page's outermost columns, for finding two-page spreads.
+    var edges: SpreadSeam.Edges? = nil
+}
+
+/// Page edges found so far (by page id), so the reader can pair the two halves of a spread.
+@MainActor
+enum PageEdges {
+    static let found = Notification.Name("PageEdgesFound")
+    private static var store: [String: SpreadSeam.Edges] = [:]
+    static subscript(id: String) -> SpreadSeam.Edges? { store[id] }
+    static func record(_ id: String, _ edges: SpreadSeam.Edges?) {
+        guard let edges, store[id] != edges else { return }
+        if store.count > 600 { store.removeAll() }
+        store[id] = edges
+        NotificationCenter.default.post(name: found, object: id)
+    }
 }
 /// Pages decoded recently or ahead of time, so turning to them shows them at once instead of a
 /// spinner, a small page and then a jump, and so regrouping pages (when a spread is found) doesn't
@@ -31,11 +47,16 @@ final class DecodedPages {
         return cache
     }()
     private var inFlight: [String: Task<Entry, any Error>] = [:]
+    /// The last two enhanced pages, held even if the cache lets them go under memory pressure, so a
+    /// page that is shown again never flashes its plain preview before the enhanced one (the
+    /// colour/grey flicker).
+    private var recent: [(String, Entry)] = []
+    private func lookup(_ id: String) -> Entry? { cache.object(forKey: id as NSString) ?? recent.first { $0.0 == id }?.1 }
     private func key(_ page: MangaPage, _ options: Options) -> String {
         "\(page.id)|\(page.half.map { "\($0)" } ?? "-")|\(options.trim)|\(options.enhance)|\(options.quality.rawValue)"
     }
     /// The decoded image if it's ready now (shown without waiting for a run-loop turn).
-    func ready(_ page: MangaPage, _ options: Options) -> DecodedImage? { cache.object(forKey: key(page, options) as NSString)?.decoded }
+    func ready(_ page: MangaPage, _ options: Options) -> DecodedImage? { lookup(key(page, options))?.decoded }
 
     /// The page's bytes and decoded image: from the cache, from a decode already running, or decoded now.
     func load(_ page: MangaPage, chapter: Chapter, pipeline: ImagePipeline, options: Options) async throws -> (Data, DecodedImage) {
@@ -44,14 +65,14 @@ final class DecodedPages {
     }
     /// Decodes pages in the background (the next spreads) so they are ready when you turn to them.
     func prefetch(_ pages: [MangaPage], chapter: Chapter, pipeline: ImagePipeline, options: Options) {
-        for page in pages where cache.object(forKey: key(page, options) as NSString) == nil && inFlight[key(page, options)] == nil {
+        for page in pages where lookup(key(page, options)) == nil && inFlight[key(page, options)] == nil {
             Task { _ = try? await entry(page, chapter: chapter, pipeline: pipeline, options: options, priority: .utility) }
         }
     }
     private func entry(_ page: MangaPage, chapter: Chapter, pipeline: ImagePipeline, options: Options,
                        priority: TaskPriority) async throws -> Entry {
         let id = key(page, options)
-        if let hit = cache.object(forKey: id as NSString) { return hit }
+        if let hit = lookup(id) { return hit }
         if let running = inFlight[id] { return try await running.value }
         let limit = DisplayQuality.longSide(options.quality)
         let screen = DisplayQuality.screenLongSide
@@ -71,6 +92,12 @@ final class DecodedPages {
         let cost = Int(result.decoded.image.size.width * result.decoded.image.size.height * result.decoded.image.scale * result.decoded.image.scale)
             * ((result.decoded.image.cgImage?.bitsPerPixel ?? 32) / 8)
         cache.setObject(result, forKey: id as NSString, cost: cost)
+        PageEdges.record(page.id, result.decoded.edges)
+        if options.enhance, priority == .userInitiated {
+            recent.removeAll { $0.0 == id }
+            recent.append((id, result))
+            if recent.count > 2 { recent.removeFirst(recent.count - 2) }
+        }
         return result
     }
 }
@@ -178,7 +205,8 @@ actor PageDecoder {
                 : min(limit * 0.66, enhanceTarget ?? limit * 0.66)
             final = PageEnhancer.enhance(final, targetLongSide: target) ?? final
         }
-        return DecodedImage(image: UIImage(cgImage: final), sourceRegion: region, needsTiles: !enhance && max(width, height) > Double(max(cg.width, cg.height)) * 1.01, ratio: Double(final.width) / Double(final.height))
+        return DecodedImage(image: UIImage(cgImage: final), sourceRegion: region, needsTiles: !enhance && max(width, height) > Double(max(cg.width, cg.height)) * 1.01, ratio: Double(final.width) / Double(final.height),
+                            edges: SpreadSeam.edges(of: final))
     }
     /// Removes plain white or black scan margins (the bars beside single pages).
     /// Conservative: an edge row/column is trimmed only when ~98% of it is blank,

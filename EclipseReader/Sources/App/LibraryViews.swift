@@ -1388,7 +1388,7 @@ struct ReaderSettingsPage: View {
             ReaderPreferencesForm(preferences: Binding(get: { model.preferences }, set: { model.preferences = $0 }))
             Section {
                 Toggle("Keep the screen on while reading", isOn: $keepScreenOn)
-                Toggle("Show page number", isOn: $showPageNumber)
+                Toggle("Show page number after each turn", isOn: $showPageNumber)
                 Toggle("Page-turn haptics", isOn: $haptics)
                 LabeledSlider(title: "Warm night filter", symbol: "flame", value: $warmth, range: 0...0.6)
             } header: { Text("Display") } footer: {

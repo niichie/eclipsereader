@@ -213,11 +213,17 @@ enum PageEnhancer {
         }
         guard drawn else { return nil }
         var histogram = [Int](repeating: 0, count: 256)
-        var colourful = 0
+        // Tinted pixels by hue (six bins). Muted colour art (night scenes, pale tints) has few
+        // strongly coloured pixels but several hues; a yellowed black-and-white scan has one hue.
+        var tinted = [Int](repeating: 0, count: 6)
         for i in stride(from: 0, to: pixels.count, by: 4) {
             let r = Int(pixels[i]), g = Int(pixels[i + 1]), b = Int(pixels[i + 2])
             histogram[(r * 54 + g * 183 + b * 19) >> 8] += 1
-            if max(r, g, b) - min(r, g, b) > 40 { colourful += 1 }
+            let high = max(r, g, b), low = min(r, g, b), chroma = high - low
+            guard chroma > 22 else { continue }
+            let hue: Int
+            if high == r { hue = g >= b ? 0 : 5 } else if high == g { hue = b >= r ? 2 : 1 } else { hue = r >= g ? 4 : 3 }
+            tinted[hue] += 1
         }
         let total = w * h
         func percentile(_ p: Double) -> Double {
@@ -233,7 +239,20 @@ enum PageEnhancer {
         // sit above it (JPEG noise), which left grey paper grey.
         let lighter = Int(percentile(0.6) * 255)
         let paperBin = (lighter...255).max { histogram[$0] < histogram[$1] } ?? 255
-        return Analysis(ink: percentile(0.008), paper: Double(paperBin) / 255, grayscale: Double(colourful) < Double(total) * 0.04)
+        return Analysis(ink: percentile(0.008), paper: Double(paperBin) / 255, grayscale: Self.isGrayscale(tinted: tinted, total: total))
+    }
+
+    /// Black and white means (almost) no tinted pixels, or tint in a single hue family (yellowed
+    /// paper, a sepia scan). Anything with real colour in two or more hues keeps its colour:
+    /// turning a colour page grey is far worse than leaving a scan slightly tinted.
+    static func isGrayscale(tinted: [Int], total: Int) -> Bool {
+        let count = tinted.reduce(0, +)
+        guard Double(count) >= Double(total) * 0.006 else { return true }
+        let sorted = tinted.sorted(by: >)
+        // Neighbouring bins (orange paper sits between red and yellow) count as one hue family.
+        let strongest = tinted.firstIndex(of: sorted[0]) ?? 0
+        let family = tinted[strongest] + tinted[(strongest + 1) % 6] + tinted[(strongest + 5) % 6]
+        return Double(family) >= Double(count) * 0.97
     }
 
     /// The levels stretch for a page: (scale, bias) so that ink maps to 0 and paper to 1.

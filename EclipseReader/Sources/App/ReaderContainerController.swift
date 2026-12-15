@@ -51,7 +51,8 @@ final class ReaderContainerController: UIViewController, UIPageViewControllerDat
                 guard let self else { return }
                 let target = requestedPage ?? landed
                 self.configure(pages: pages, groups: groups, chapter: chapter, pipeline: pipeline,
-                               preferences: preferences, page: target, changed: changed, tap: tap, dimensions: dimensions)
+                               preferences: preferences, page: target, changed: changed, tap: tap, dimensions: dimensions,
+                               beyondEnd: beyondEnd)
                 changed(target)
             }
             return
