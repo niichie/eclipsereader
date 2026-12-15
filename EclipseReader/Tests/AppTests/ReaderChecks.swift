@@ -285,6 +285,20 @@ final class ReaderChecks: XCTestCase {
         let colourOut = try XCTUnwrap(PageEnhancer.enhance(colour, targetLongSide: 600))
         XCTAssertGreaterThan(colourOut.bitsPerPixel, 8, "colour pages must stay in colour")
         XCTAssertEqual(colourOut.height, 600)
+
+        // Colour in a single hue stays colour too: soft pink art (Spy x Family's colour pages) and a
+        // pale teal contents page were both turned grey by the old one-hue rule.
+        for (name, background, art) in [("pink", UIColor(red: 0.94, green: 0.75, blue: 0.71, alpha: 1), UIColor(red: 0.8, green: 0.25, blue: 0.25, alpha: 1)),
+                                        ("teal", UIColor(red: 0.59, green: 0.69, blue: 0.66, alpha: 1), UIColor(white: 0.08, alpha: 1))] {
+            let page = try XCTUnwrap(UIGraphicsImageRenderer(size: CGSize(width: 200, height: 300), format: {
+                let f = UIGraphicsImageRendererFormat(); f.scale = 1; return f }()).image { ctx in
+                background.setFill(); ctx.fill(CGRect(x: 0, y: 0, width: 200, height: 300))
+                art.setFill(); ctx.fill(CGRect(x: 40, y: 60, width: 120, height: 40))
+            }.cgImage)
+            let out = try XCTUnwrap(PageEnhancer.enhance(page, targetLongSide: 600))
+            print("CHECK|colour|\(name) bits \(out.bitsPerPixel)")
+            XCTAssertGreaterThan(out.bitsPerPixel, 8, "\(name) colour page must stay in colour")
+        }
     }
 
     private var windows: [UIWindow] = []
