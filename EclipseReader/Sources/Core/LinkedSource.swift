@@ -104,7 +104,6 @@ public struct LinkedSource: Sendable {
         if chapters.count < 2 && extraChapters.count >= chapters.count { chapters = extraChapters }
         if pages.isEmpty && looksLikeListing(html: html, url: url, chapters: chapters) { throw SourceError.listing }
         if pages.isEmpty && chapters.count < 1 { throw SourceError.unsupportedStructure }
-        chapters = ChapterOrder.relabelAddressNames(chapters)
         let title = seriesTitle(in: html) ?? url.host ?? "Manga"
         let here = key(url)
         if !pages.isEmpty, chapters.count <= 3, !chapters.contains(where: { key($0.url) == here }) {
@@ -622,6 +621,11 @@ public enum Webtoons {
         if let r = t.range(of: " BGM") { t = String(t[..<r.lowerBound]) }
         t = t.replacingOccurrences(of: #"\s+(UP\s+)?[A-Z][a-z]{2} \d{1,2}, \d{4}.*$"#, with: "", options: .regularExpression)
         t = t.replacingOccurrences(of: #"\s+like\s+[\d,]+.*$"#, with: "", options: .regularExpression)
+        // The "Read Episode 1" / "Read First Episode" button isn't the episode's name.
+        if t.range(of: #"(?i)^read\s+(first\s+)?(ep|episode)\b"#, options: .regularExpression) != nil {
+            t = t.replacingOccurrences(of: #"(?i)^read\s+(first\s+)?"#, with: "", options: .regularExpression)
+            if !t.contains(where: \.isNumber) { return "" }
+        }
         return t.trimmingCharacters(in: .whitespaces)
     }
     /// The series list page for an episode viewer address.

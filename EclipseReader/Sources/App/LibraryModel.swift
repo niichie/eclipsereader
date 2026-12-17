@@ -138,21 +138,6 @@ final class LibraryModel: ObservableObject {
             }
             restored.defaultsVersion = 8
         }
-        // v9: some sites name chapters by their database number ("31841"). Number them in reading order.
-        if (restored.defaultsVersion ?? 0) < 9 {
-            restored.series = restored.series?.map { item in
-                var item = item
-                item.chapters = ChapterOrder.relabelAddressNames(item.chapters)
-                return item
-            }
-            let names = Dictionary((restored.series ?? []).flatMap(\.chapters).map { ($0.id, $0.title) }, uniquingKeysWith: { a, _ in a })
-            restored.bookmarks = restored.bookmarks?.map { mark in
-                var mark = mark
-                if let name = names[mark.chapterID] { mark.chapterTitle = name }
-                return mark
-            }
-            restored.defaultsVersion = 9
-        }
         #if DEBUG
         if ReaderTestFixture.demo { restored = ReaderTestFixture.demoState() }
         #endif
@@ -672,7 +657,7 @@ final class LibraryModel: ObservableObject {
         guard var list = state.series, let i = list.firstIndex(where: { $0.id == series.id }) else { return }
         let known = Set(list[i].chapters.map { LinkedSource.key($0.url) })
         var fresh = found.chapters.filter { !known.contains(LinkedSource.key($0.url)) }
-        if !fresh.isEmpty { list[i].chapters = ChapterOrder.relabelAddressNames(ChapterOrder.sorted(list[i].chapters + fresh)) }
+        if !fresh.isEmpty { list[i].chapters = ChapterOrder.sorted(list[i].chapters + fresh) }
         // A merged second site fills the gaps (and filler chapters give way once the main site has them).
         if let merged = list[i].merged, let other = try? await inspectAny(merged) {
             let before = Set(list[i].chapters.map(\.id))

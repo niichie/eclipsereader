@@ -596,41 +596,4 @@ public enum ChapterOrder {
     public static func natural(_ a: String, _ b: String) -> Bool {
         a.compare(b, options: [.numeric, .caseInsensitive]) == .orderedAscending
     }
-
-    /// The number at the end of a chapter's address (…/chapter/31841 → 31841), if any.
-    static func addressNumber(_ url: URL) -> Int? {
-        guard let last = url.pathComponents.last(where: { $0 != "/" }), last.allSatisfy(\.isNumber) else { return nil }
-        return Int(last)
-    }
-    /// A chapter named only by the site's database number: a bare number of four digits or more that
-    /// is also the end of its address ("31841" at …/chapter/31841). Real chapter names say "Chapter 3",
-    /// "Episode 12" or a title; nobody names chapter 3 "31841".
-    static func isAddressName(_ chapter: Chapter) -> Bool {
-        let name = chapter.title.trimmingCharacters(in: .whitespaces)
-        guard name.count >= 4, name.allSatisfy(\.isNumber), let n = Int(name) else { return false }
-        return addressNumber(chapter.url) == n
-    }
-    /// Some sites list chapters by their database number instead of the chapter number, so a series
-    /// read "31841, 31842, …" (Solo Leveling on one site). Those chapters are numbered in reading
-    /// order instead (database numbers only go up, so their order is the release order): Chapter 1,
-    /// Chapter 2, …, continuing after any chapters that already have proper numbers. Lists where
-    /// any chapter has a real name are left alone.
-    public static func relabelAddressNames(_ chapters: [Chapter]) -> [Chapter] {
-        let unnamed = chapters.filter(isAddressName)
-        guard unnamed.count >= 2 else { return chapters }
-        let named = chapters.filter { !isAddressName($0) }
-        // Every other chapter must already be "Chapter n" (an earlier relabel); a real mix is left as is.
-        let earlier = named.compactMap { c -> Int? in
-            guard c.title.hasPrefix("Chapter "), let n = Int(c.title.dropFirst(8)), c.number == String(n), addressNumber(c.url) != nil else { return nil }
-            return n
-        }
-        guard earlier.count == named.count else { return chapters }
-        var next = (earlier.max() ?? 0) + 1
-        var renamed: [String: Chapter] = [:]
-        for chapter in unnamed.sorted(by: { (addressNumber($0.url) ?? 0) < (addressNumber($1.url) ?? 0) }) {
-            renamed[chapter.id] = Chapter(url: chapter.url, title: "Chapter \(next)", number: String(next), published: chapter.published)
-            next += 1
-        }
-        return sorted(chapters.map { renamed[$0.id] ?? $0 })
-    }
 }
