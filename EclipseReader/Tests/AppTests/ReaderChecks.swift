@@ -512,6 +512,7 @@ final class ReaderChecks: XCTestCase {
             guard let hit = hits.first else { XCTFail("\(name): no search results"); continue }
             let found = try await library.inspect(hit.url)
             guard let chapter = found.chapters.first else { XCTFail("\(name): no chapters"); continue }
+            print("CHECK|titles|\(name)|\(found.chapters.count)|\(found.chapters.prefix(3).map { "\($0.title.debugDescription) #\($0.number) \($0.url.absoluteString)" })")
             let window = show(ReaderView(chapter: chapter).environmentObject(library), size: CGSize(width: 390, height: 844))
             let shown = await wait(30) {
                 self.all(UIImageView.self, in: window).contains { ($0.image?.size.width ?? 0) > 200 && !$0.isHidden && $0.alpha > 0 }
