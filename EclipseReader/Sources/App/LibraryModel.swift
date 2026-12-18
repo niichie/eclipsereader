@@ -657,7 +657,14 @@ final class LibraryModel: ObservableObject {
         guard var list = state.series, let i = list.firstIndex(where: { $0.id == series.id }) else { return }
         let known = Set(list[i].chapters.map { LinkedSource.key($0.url) })
         var fresh = found.chapters.filter { !known.contains(LinkedSource.key($0.url)) }
-        if !fresh.isEmpty { list[i].chapters = ChapterOrder.sorted(list[i].chapters + fresh) }
+        if !fresh.isEmpty {
+            if let start = state.chapterNumbering?[series.id] {
+                // Numbered by you: new chapters come after the ones you have and carry on the count.
+                list[i].chapters = ChapterOrder.numbered(list[i].chapters + ChapterOrder.sorted(fresh), from: start)
+            } else {
+                list[i].chapters = ChapterOrder.sorted(list[i].chapters + fresh)
+            }
+        }
         // A merged second site fills the gaps (and filler chapters give way once the main site has them).
         if let merged = list[i].merged, let other = try? await inspectAny(merged) {
             let before = Set(list[i].chapters.map(\.id))
@@ -965,6 +972,23 @@ final class LibraryModel: ObservableObject {
         var set = state.skipUpdates ?? []
         if skip { set.insert(series.id) } else { set.remove(series.id) }
         state.skipUpdates = set
+        save()
+    }
+    func chapterNumberStart(for series: MangaSeries) -> Int? { state.chapterNumbering?[series.id] }
+    /// ⋯ › Number chapters…: name this series' chapters Chapter n, n+1, … in reading order.
+    func numberChapters(_ series: MangaSeries, from start: Int) {
+        guard var list = state.series, let i = list.firstIndex(where: { $0.id == series.id }), start >= 0 else { return }
+        list[i].chapters = ChapterOrder.numbered(list[i].chapters, from: start)
+        state.series = list
+        var numbering = state.chapterNumbering ?? [:]
+        numbering[series.id] = start
+        state.chapterNumbering = numbering
+        let names = Dictionary(list[i].chapters.map { ($0.id, $0.title) }, uniquingKeysWith: { a, _ in a })
+        state.bookmarks = state.bookmarks?.map { mark in
+            var mark = mark
+            if let name = names[mark.chapterID] { mark.chapterTitle = name }
+            return mark
+        }
         save()
     }
     func note(for series: MangaSeries) -> String? { state.seriesNotes?[series.id].flatMap { $0.isEmpty ? nil : $0 } }

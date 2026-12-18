@@ -2205,6 +2205,8 @@ struct SeriesView: View {
     @State private var tracking = false
     @State private var noting = false
     @State private var noteText = ""
+    @State private var numbering = false
+    @State private var firstNumber = ""
     /// The chapter list has been fetched at least once since this page opened (or earlier this session).
     @State private var checked = false
     @FocusState private var searchFocused: Bool
@@ -2422,6 +2424,9 @@ struct SeriesView: View {
                                     Button { fillMissing(series) } label: { Label("Fill missing chapters…", systemImage: "square.stack.3d.up.badge.automatic") }
                                 }
                                 Button { migrating = true } label: { Label("Migrate to another site…", systemImage: "arrow.triangle.swap") }
+                                Button { firstNumber = model.chapterNumberStart(for: series).map(String.init) ?? "1"; numbering = true } label: {
+                                    Label("Number chapters…", systemImage: "number")
+                                }
                             }
                             if series.kind != .book {
                                 Button { tracking = true } label: {
@@ -2449,6 +2454,18 @@ struct SeriesView: View {
                 TextField("Title", text: $newTitle)
                 Button("Save") { model.rename(series, to: newTitle) }
                 Button("Cancel", role: .cancel) {}
+            }
+            .alert("Number chapters", isPresented: $numbering) {
+                TextField("First chapter's number", text: $firstNumber).keyboardType(.numberPad)
+                Button("Number") {
+                    if let start = Int(firstNumber.trimmingCharacters(in: .whitespaces)) {
+                        model.numberChapters(series, from: start)
+                        message = "Chapters now read Chapter \(start) to \(start + max(series.chapters.count - 1, 0)). New chapters carry on the count."
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("For sites that don't show real chapter numbers. Chapters are named in reading order, starting from this number. Open the first chapter on the list and check which chapter it really is. Your reading progress stays.")
             }
             .alert("Note", isPresented: $noting) {
                 TextField("Your note on this series", text: $noteText, axis: .vertical)

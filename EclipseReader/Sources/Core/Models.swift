@@ -338,6 +338,9 @@ public struct LibraryState: Codable, Sendable {
     public var skipUpdates: Set<String>?
     /// Your own note on a series.
     public var seriesNotes: [String: String]?
+    /// Series you numbered yourself (⋯ › Number chapters…): series id → number of its first chapter.
+    /// New chapters from updates carry on from the last one.
+    public var chapterNumbering: [String: Int]?
     /// History shows only reading after this moment (set by "Clear history").
     public var historyCleared: Date?
     public var hiddenHistoryDates: [String: Date]?
@@ -595,5 +598,14 @@ public enum ChapterOrder {
     }
     public static func natural(_ a: String, _ b: String) -> Bool {
         a.compare(b, options: [.numeric, .caseInsensitive]) == .orderedAscending
+    }
+
+    /// Names a series' chapters "Chapter n", "Chapter n+1", … in their reading order, for sites whose
+    /// list doesn't carry real chapter numbers (some name chapters by a database number, "31841").
+    /// The reader says where the list starts, because such sites often list only their latest chapters.
+    public static func numbered(_ chapters: [Chapter], from start: Int) -> [Chapter] {
+        chapters.enumerated().map { i, c in
+            Chapter(url: c.url, title: "Chapter \(start + i)", number: String(start + i), published: c.published)
+        }
     }
 }
