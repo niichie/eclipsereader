@@ -2237,8 +2237,6 @@ struct SeriesView: View {
     @State private var noteText = ""
     @State private var numbering = false
     @State private var firstNumber = ""
-    /// Chapter groups opened or closed by hand. nil: just the one you're reading.
-    @State private var openGroups: Set<Int>?
     /// Colour from the cover; the whole page takes it on.
     @State private var tint: Color = Eclipse.accent
     /// Pale cover colours (cream, sand, pastel) need dark lettering on the button.
@@ -2261,10 +2259,6 @@ struct SeriesView: View {
             }
             let counts = model.progress(of: series)
             let current = counts.resume
-            // Long lists come in groups of 50; searching shows plain matches.
-            let grouped = query.isEmpty && series.kind != .book && list.count > ChapterGroups.smallest
-            let groups: [ChapterRun] = grouped ? chapterGroups(series, showing: list) : []
-            let opened: Set<Int> = openGroups ?? Set(groups.filter { run in run.chapters.contains { $0.id == current?.id } }.map(\.id))
             ScrollViewReader { proxy in
             List {
                 Section {
@@ -2334,7 +2328,7 @@ struct SeriesView: View {
                             .foregroundStyle(.secondary)
                             .listRowBackground(Color.clear)
                     }
-                    chapterRows(list, groups: groups, opened: opened, in: series, builtIn: builtIn)
+                    ForEach(newestFirst ? Array(list.reversed()) : list) { chapter in row(chapter, in: series, builtIn: builtIn) }
                 } header: {
                     HStack(spacing: 12) {
                         Text(series.kind == .book ? "Contents" : "\(series.chapters.count) chapter\(series.chapters.count == 1 ? "" : "s")")
@@ -2342,7 +2336,7 @@ struct SeriesView: View {
                         Spacer()
                         if !series.chapters.isEmpty {
                         if let current, list.count > 12, list.contains(where: { $0.id == current.id }) {
-                            Button { jump(to: current, groups: groups, opened: opened, with: proxy) } label: { Image(systemName: "scope") }
+                            Button { withAnimation(.snappy) { proxy.scrollTo(current.id, anchor: .center) } } label: { Image(systemName: "scope") }
                                 .accessibilityLabel("Go to \(ChapterText.split(current.title).name), where you left off")
                         }
                         Button { searching.toggle(); searchFocused = searching; if !searching { query = "" } } label: {
@@ -2506,51 +2500,6 @@ struct SeriesView: View {
             }
         } else {
             ContentUnavailableView("Removed", systemImage: "books.vertical")
-        }
-    }
-    private struct ChapterRun: Identifiable {
-        let id: Int
-        let title: String
-        let chapters: [Chapter]
-    }
-    /// Groups are cut from the whole chapter list, so a filter thins them out without moving them.
-    private func chapterGroups(_ series: MangaSeries, showing list: [Chapter]) -> [ChapterRun] {
-        let visible = Set(list.map(\.id))
-        return ChapterGroups.ranges(count: series.chapters.count).compactMap { range in
-            let chapters = series.chapters[range].filter { visible.contains($0.id) }
-            guard !chapters.isEmpty, let first = series.chapters[safe: range.lowerBound], let last = series.chapters[safe: range.upperBound - 1] else { return nil }
-            return ChapterRun(id: range.lowerBound,
-                              title: ChapterGroups.title(first: ChapterText.split(first.title).name, last: ChapterText.split(last.title).name),
-                              chapters: chapters)
-        }
-    }
-    @ViewBuilder private func chapterRows(_ list: [Chapter], groups: [ChapterRun], opened: Set<Int>, in series: MangaSeries, builtIn: Bool) -> some View {
-        if groups.isEmpty {
-            ForEach(newestFirst ? Array(list.reversed()) : list) { chapter in row(chapter, in: series, builtIn: builtIn) }
-        } else {
-            ForEach(newestFirst ? Array(groups.reversed()) : groups) { group in
-                let open = opened.contains(group.id)
-                ChapterGroupRow(title: group.title, chapters: group.chapters, open: open) {
-                    withAnimation(.snappy) { openGroups = opened.symmetricDifference([group.id]) }
-                }
-                .listRowBackground(Color.clear)
-                if open {
-                    ForEach(newestFirst ? Array(group.chapters.reversed()) : group.chapters) { chapter in
-                        row(chapter, in: series, builtIn: builtIn)
-                    }
-                }
-            }
-        }
-    }
-    /// Opens the group holding the chapter you're on and scrolls to it.
-    private func jump(to chapter: Chapter, groups: [ChapterRun], opened: Set<Int>, with proxy: ScrollViewProxy) {
-        if let group = groups.first(where: { run in run.chapters.contains { $0.id == chapter.id } }) {
-            openGroups = opened.union([group.id])
-        }
-        Task {
-            // The group's rows have to be in the list before it can scroll to one.
-            try? await Task.sleep(for: .milliseconds(150))
-            withAnimation(.snappy) { proxy.scrollTo(chapter.id, anchor: .center) }
         }
     }
     private func row(_ chapter: Chapter, in series: MangaSeries, builtIn: Bool) -> some View {
@@ -2857,43 +2806,6 @@ struct SynopsisText: View {
         }
         .buttonStyle(.plain)
         .accessibilityHint(expanded ? "Shows less" : "Shows the full description")
-    }
-}
-
-/// A run of 50 chapters: tap to open or close it.
-struct ChapterGroupRow: View {
-    @EnvironmentObject private var model: LibraryModel
-    let title: String
-    let chapters: [Chapter]
-    let open: Bool
-    let toggle: () -> Void
-    var body: some View {
-        let read = chapters.filter { model.state.progress[$0.id]?.completed == true }.count
-        let new = chapters.filter { model.isNew($0) }.count
-        Button(action: toggle) {
-            HStack(spacing: 10) {
-                Image(systemName: "chevron.right").font(.caption.weight(.heavy)).foregroundStyle(.secondary)
-                    .rotationEffect(.degrees(open ? 90 : 0))
-                Text(title).font(.headline).lineLimit(1)
-                if new > 0 {
-                    Text("\(new) NEW").font(.caption2.weight(.heavy)).foregroundStyle(.black)
-                        .padding(.horizontal, 6).padding(.vertical, 2).background(Eclipse.highlight, in: Capsule())
-                }
-                Spacer(minLength: 4)
-                if read == chapters.count {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.secondary)
-                } else {
-                    Text("\(read)/\(chapters.count)").font(.footnote.weight(.semibold)).monospacedDigit().foregroundStyle(.secondary)
-                }
-            }
-            .padding(.horizontal, 14).frame(height: 48)
-            .background(Color.white.opacity(open ? 0.12 : 0.07), in: RoundedRectangle(cornerRadius: 14))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .listRowSeparator(.hidden)
-        .accessibilityLabel("\(title), \(read) of \(chapters.count) read")
-        .accessibilityHint(open ? "Closes this group" : "Shows these chapters")
     }
 }
 

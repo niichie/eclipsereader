@@ -13,7 +13,7 @@
 - Mark a whole series as read or unread, from its page or by long-pressing its cover.
 - A finished series says Finished and offers Read again. Continue no longer sends you back to chapters you've already read.
 - Series whose site gives no description get one from AniList.
-- Long chapter lists fold into groups of 50, with a button that jumps to where you left off.
+- A button in the chapter list jumps to where you left off.
 
 **Library**
 - A bigger Continue reading card, clearer badges and progress bars, and colours for sources without an icon.

@@ -60,7 +60,6 @@ Swift 6 strict concurrency is on. `LibraryModel` is a main-actor `ObservableObje
 | `Search.swift` | `SearchSource` and `GlobalSearch`, including the `.syosetu` and `.kakuyomu` kinds |
 | `Novels.swift` | `NovelText.extract` (reader mode), `Syosetu`, `Kakuyomu`, `Wuxiaworld`, `NovelSource` |
 | `SourceManifest.swift` | Decodes `DefaultSources.json`; `parseList` for pasted lists |
-| `ChapterGroups.swift` | Splits long chapter lists into groups of 50 |
 | `SeriesProgress.swift` | One-pass counts and the resume chapter per series (cached by `LibraryModel.progress(of:)`; use it instead of filtering chapters in views), and `StateWriter`, which saves the library off the main thread |
 | `PageMargins.swift` | Finds blank scan borders to trim. Any ink on a line, down to one letter, stops the trim; never loosen this to a percentage |
 | `Rar.swift` | `RarIndex`: reads RAR4/RAR5 tables of contents and extracts stored entries only |
@@ -118,6 +117,8 @@ More detail on the bigger App types:
 `Features` lives in `BookStore.swift`: `booksKey` and `novelsKey`. The app is a comics reader first, so books and novels are both off by default.
 
 ## Product rules (agreed with the owner, keep them)
+
+- Tried and rejected by the owner, don't bring back: full-screen cover art on series pages (show the whole cover), type tabs hidden behind a filter button, extra rows such as New chapters on the library's home, chapters split into groups of 50, guided view (Panels).
 
 - Picture content is the core. Light novels and books are setup or Settings options, off by default.
 - **Sources:**
