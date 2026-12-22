@@ -801,7 +801,9 @@ final class LibraryModel: ObservableObject {
         guard !fresh.isEmpty else { return }
         let previous = foundThisCheck[seriesID]?.count ?? 0
         foundThisCheck[seriesID] = (previous + fresh.count, fresh.last?.title)
-        state.newChapterIDs = Array(Set((state.newChapterIDs ?? []) + fresh.map(\.id)))
+        // In the order they were found, so Updates can put the latest first.
+        let ids = fresh.map(\.id), known = Set(ids)
+        state.newChapterIDs = (state.newChapterIDs ?? []).filter { !known.contains($0) } + ids
         // Optionally download new chapters of series you have started.
         if state.autoDownloadNew == true, let started = self.series(id: seriesID), lastRead(started) != nil {
             download(fresh)
@@ -1254,13 +1256,64 @@ final class LibraryModel: ObservableObject {
         state.readingLog = log
     }
 
+    /// What marking a lot at once changed, so it can be taken back for a few seconds.
+    struct ReadUndo: Identifiable {
+        let id = UUID()
+        let message: String
+        /// Each chapter's progress before (nil: none) and what marking set it to.
+        let before: [String: ChapterProgress?]
+        let marked: [String: ChapterProgress]
+        let new: [String]
+        /// The last chapter of each series, for AniList and MyAnimeList.
+        let finished: [Chapter]
+    }
+    @Published var readUndo: ReadUndo?
     /// Marks every chapter of these series read, in one save, keeping "Continue reading" where it was.
     func markAllRead(_ list: [MangaSeries]) {
-        for series in list { markRead(series.chapters, save: false) }
+        markRead(list.map(\.chapters), message: list.count == 1 ? "Marked as read" : "\(list.count) series marked as read")
+    }
+    /// Marks chapters read, with an Undo on screen. Trackers only hear about it once the Undo is gone,
+    /// because they can't be told to go back.
+    func markRead(_ groups: [[Chapter]], message: String) {
+        settleReadUndo()
+        let old = state.progress, oldNew = state.newChapterIDs ?? []
+        var before: [String: ChapterProgress?] = [:], finished: [Chapter] = []
+        for chapters in groups {
+            let unread = chapters.filter { old[$0.id]?.completed != true }
+            for chapter in unread { before.updateValue(old[chapter.id], forKey: chapter.id) }
+            if let last = unread.last { finished.append(last) }
+            markRead(chapters, save: false, tellTrackers: false)
+        }
+        save()
+        guard !before.isEmpty else { return }
+        let left = Set(state.newChapterIDs ?? [])
+        let undo = ReadUndo(message: message, before: before, marked: state.progress.filter { before.keys.contains($0.key) },
+                            new: oldNew.filter { !left.contains($0) }, finished: finished)
+        readUndo = undo
+        Task {
+            try? await Task.sleep(for: .seconds(7))
+            if readUndo?.id == undo.id { settleReadUndo() }
+        }
+    }
+    /// The Undo's time is up: tell the trackers.
+    func settleReadUndo() {
+        guard let undo = readUndo else { return }
+        readUndo = nil
+        for chapter in undo.finished { finishedChapter(chapter) }
+    }
+    func undoRead() {
+        guard let undo = readUndo else { return }
+        readUndo = nil
+        var next = state
+        // A chapter you've opened since keeps what you did there.
+        for (id, old) in undo.before where next.progress[id] == undo.marked[id] { next.progress[id] = old }
+        let current = next.newChapterIDs ?? []
+        next.newChapterIDs = undo.new.filter { !current.contains($0) } + current
+        state = next
         save()
     }
     /// Marks these chapters read in one go: one save, and one word to your tracker.
-    func markRead(_ chapters: [Chapter], save saving: Bool = true) {
+    func markRead(_ chapters: [Chapter], save saving: Bool = true, tellTrackers: Bool = true) {
         var progress = state.progress
         let unread = chapters.filter { progress[$0.id]?.completed != true }
         for chapter in unread {
@@ -1276,7 +1329,7 @@ final class LibraryModel: ObservableObject {
         }
         state = next
         if saving { save() }
-        if let last = unread.last { finishedChapter(last) }
+        if tellTrackers, let last = unread.last { finishedChapter(last) }
     }
     /// Forgets all progress in a series, as if you never opened it.
     func markUnread(_ series: MangaSeries) {

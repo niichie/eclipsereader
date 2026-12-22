@@ -554,7 +554,7 @@ struct ReaderView: View {
                     rotationLocked.toggle()
                     if rotationLocked { OrientationLock.hold(); flash("Rotation locked in \(OrientationLock.heldName)") }
                     else { OrientationLock.release(); flash("Rotation unlocked") }
-                } label: { quickLabel(rotationLocked ? "lock.rotation" : "lock.rotation.open", "Rotate", on: rotationLocked) }
+                } label: { quickLabel(rotationLocked ? "lock.rotation" : "lock.rotation.open", "Lock", on: rotationLocked) }
                     .accessibilityLabel(rotationLocked ? "Unlock rotation" : "Lock rotation")
                     .accessibilityIdentifier("rotationLock")
                 Button { settings = true } label: { quickLabel("slider.horizontal.3", "Settings") }

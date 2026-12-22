@@ -25,7 +25,7 @@ struct GuideView: View {
                 item("crop", "Blank borders", "Plain white or black borders around scanned pages are trimmed automatically so the art fills the screen. A border with any drawing or lettering in it is kept. Switch it off in Settings › Reader to always see whole pages.")
                 item("rectangle.split.2x1", "Spreads", "Turn the phone sideways (or unfold the Duo) for two pages side by side. In portrait, a double-page spread can be split into two pages.")
                 item("rectangle.split.2x1", "Pairs", "If double-page art lands split across two pages, tap Pairs in the reader's bottom bar to shift the pairing by one page. It's remembered for that series.")
-                item("lock.rotation", "Rotation lock", "Rotate in the reader's bottom bar keeps the screen the way it faces now, for reading lying down. It stays locked in the reader until you tap it again.")
+                item("lock.rotation", "Rotation lock", "Lock in the reader's bottom bar keeps the screen the way it faces now, for reading lying down. It stays locked in the reader until you tap it again.")
                 item("paintpalette", "Background", "Settings › Reader › Background sets the colour around pages: black, dark grey, or white to match the paper.")
                 item("arrow.down.to.line", "Auto-scroll", "In vertical strips, the bottom bar can glide the strip at the speed you pick until you touch it.")
             }
@@ -34,7 +34,7 @@ struct GuideView: View {
                 item("star", "Favourites and categories", "Long-press a cover for options. Favourites get a tab in the library. Make your own shelves in Settings › Library › Categories; each one gets a tab.")
                 item("line.3.horizontal.decrease", "Sort and display", "The lines button at the top of the library sets the order, the cover size and what the home shows.")
                 item("sparkles", "Updates", "New chapters are checked every few hours when you open the app (pull down to check now). Swipe a chapter to clear it, or tap Clear all. Turn on notifications in the Updates tab.")
-                item("arrow.down.circle", "Downloads", "Download chapters from a series' ⋯ menu or by swiping a chapter. Settings › Downloads has Wi-Fi only, download ahead while reading, and delete after reading.")
+                item("arrow.down.circle", "Downloads", "Download chapters with the arrow on a series page or by swiping a chapter. Settings › Downloads has Wi-Fi only, download ahead while reading, and delete after reading.")
                 item("checkmark.circle", "Mark as read", "The tick on a series page marks every chapter read. It is also in the menu when you long-press a cover. To start over, use ⋯ › Mark all as unread.")
                 item("eye.slash", "Hidden series", "Long-press a cover › Hide. Hidden series show again only after Face ID.")
                 item("folder.badge.gearshape", "Your own collection", "Add manga › Watch a folder: each folder inside is a series and its files are chapters. New chapters you drop in are added when you open the app or pull down to check.")
@@ -60,7 +60,7 @@ struct GuideView: View {
                 }
             }
         }
-        .scrollContentBackground(.hidden).background(Eclipse.surface)
+        .scrollContentBackground(.hidden).background(EclipseBackground())
         .navigationTitle("Guide").navigationBarTitleDisplayMode(.inline)
     }
     private func item(_ symbol: String, _ title: String, _ text: String) -> some View {

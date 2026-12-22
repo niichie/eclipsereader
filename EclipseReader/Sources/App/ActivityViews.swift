@@ -8,9 +8,10 @@ struct UpdatesView: View {
         let index = model.chapterIndex
         let items = (model.state.newChapterIDs ?? []).compactMap { index[$0] }
         let grouped = Dictionary(grouping: items, by: { $0.0.id })
-        let order = grouped.keys.sorted { a, b in
-            (grouped[a]?.first?.0.title ?? "").localizedCaseInsensitiveCompare(grouped[b]?.first?.0.title ?? "") == .orderedAscending
-        }
+        // The latest find first (they're stored in the order they turned up).
+        var latest: [String: Int] = [:]
+        for (place, item) in items.enumerated() { latest[item.0.id] = place }
+        let order = grouped.keys.sorted { (latest[$0] ?? 0) > (latest[$1] ?? 0) }
         NavigationStack {
             List {
                 if model.state.notifyNew == nil {
@@ -25,6 +26,11 @@ struct UpdatesView: View {
                             Spacer(minLength: 4)
                             Button("Turn on") { Task { _ = await model.setNotifications(true) } }
                                 .buttonStyle(.borderedProminent).tint(Eclipse.accent)
+                            Button { withAnimation(.snappy) { model.state.notifyNew = false; model.save() } } label: {
+                                Image(systemName: "xmark").font(.footnote.weight(.bold)).foregroundStyle(.secondary)
+                                    .frame(width: 32, height: 44).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.borderless).accessibilityLabel("Not now")
                         }
                         .swipeActions { Button("Not now") { model.state.notifyNew = false; model.save() } }
                     }
@@ -32,7 +38,8 @@ struct UpdatesView: View {
                 Section {
                     HStack {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(model.checking ? "Checking for new chapters…" : "Up to date")
+                            Text(model.checking ? "Checking for new chapters…" : items.isEmpty ? "Up to date"
+                                 : "\(items.count) new chapter\(items.count == 1 ? "" : "s")")
                                 .font(.headline)
                             if let last = model.state.lastUpdateCheck {
                                 Text("Last checked \(last.formatted(.relative(presentation: .named)))")

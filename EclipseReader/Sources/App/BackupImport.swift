@@ -153,8 +153,9 @@ struct MihonImportSheet: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden).background(EclipseBackground())
             .navigationTitle("Import a library").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .interactiveDismissDisabled(importer.running)
             .fileImporter(isPresented: $choosing, allowedContentTypes: Self.types) { result in
                 switch result {

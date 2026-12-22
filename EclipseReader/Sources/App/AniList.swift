@@ -172,7 +172,7 @@ struct TrackingSettingsPage: View {
             }
         }
         .eclipseToggles()
-        .navigationTitle("Tracking")
+        .navigationTitle("Tracking").navigationBarTitleDisplayMode(.inline)
         .scrollContentBackground(.hidden).background(EclipseBackground())
     }
     private func syncAll() {
@@ -235,7 +235,11 @@ struct AniListLinkSheet: View {
                 .pickerStyle(.segmented).listRowBackground(Color.clear)
                 .onChange(of: kind) { results = []; message = nil; Task { await run() } }
                 if !kind.signedIn {
-                    Text("Sign in to \(kind.name) in Settings › Tracking to keep your list up to date.").foregroundStyle(.secondary)
+                    Section {
+                        NavigationLink { TrackingSettingsPage() } label: {
+                            Label("Sign in to \(kind.name)", systemImage: "person.crop.circle.badge.checkmark").font(.headline)
+                        }
+                    } footer: { Text("Finished chapters then update your list on their own.") }
                 }
                 if let linked = kind.linkedID(series, model: model) {
                     Section {
@@ -280,9 +284,9 @@ struct AniListLinkSheet: View {
             }
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search \(kind.name)")
             .onSubmit(of: .search) { Task { await run() } }
-            .navigationTitle("Tracking")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
+            .scrollContentBackground(.hidden).background(EclipseBackground())
+            .navigationTitle("Tracking").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .task { if query.isEmpty { query = series.title; await run() } }
         }
     }

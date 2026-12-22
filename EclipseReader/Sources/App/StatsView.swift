@@ -34,18 +34,25 @@ struct StatsPage: View {
                 }
                 .listRowBackground(Color.clear)
             }
-            Section("Last two weeks") {
+            Section("Minutes read, last two weeks") {
                 Chart(days) { day in
                     BarMark(x: .value("Day", day.date, unit: .day), y: .value("Minutes", day.minutes))
                         .foregroundStyle(LinearGradient(colors: [Eclipse.highlight, Eclipse.accent], startPoint: .top, endPoint: .bottom))
                         .cornerRadius(4)
                 }
                 .chartXAxis {
-                    AxisMarks(values: .stride(by: .day, count: 2)) { _ in
-                        AxisValueLabel(format: .dateTime.weekday(.narrow))
+                    AxisMarks(values: .stride(by: .day)) { _ in
+                        AxisValueLabel(format: .dateTime.weekday(.narrow), centered: true)
                     }
                 }
-                .chartYAxis { AxisMarks(position: .leading) }
+                // At least ten minutes tall, so a short read isn't a full bar on a scale of 0.2s.
+                .chartYScale(domain: 0...max(10, (days.map(\.minutes).max() ?? 0) * 1.1))
+                .chartYAxis {
+                    AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { value in
+                        AxisGridLine()
+                        AxisValueLabel { if let minutes = value.as(Double.self) { Text("\(Int(minutes)) min") } }
+                    }
+                }
                 .frame(height: 180)
                 .padding(.vertical, 6)
                 .accessibilityLabel("Minutes read per day over the last two weeks")

@@ -88,6 +88,7 @@ More detail on the bigger types:
 | `ReaderContainerController.swift`, `PageCanvas.swift` | Paged and vertical image reader, page decode (border trim, enhance) |
 | `BrowseView.swift` | Browse sections from sources, the in-app `MangaBrowserView` (Add, Read here, downloads into the library), `AddPreviewSheet` (manga or novel) |
 | `SearchViews.swift` | `GlobalSearchModel.sources(saved:novels:)`, `GlobalSearchSheet(query:novels:nativeQuery:)`, `SimilarSheet`, `MigrateSheet` |
+| `SafetyBars.swift` | The "remove this series?" alert and the Undo bar after marking a lot read |
 | `LibraryViews.swift` | Root tabs, library grid and tabs (`LibraryFilter`), `SeriesView`, all Settings pages, `BookmarksSheet`, categories |
 | `LibraryShelves.swift` | A cover's long-press menu (`SeriesMenu`), the series page's soft backdrop (`SeriesBackdrop`) |
 | `Quotes.swift` | `SpotlightStore` (quote and pick queue), `SpotlightCard`, `HomeSetupSheet` (first-launch setup) |
@@ -118,7 +119,7 @@ More detail on the bigger App types:
 
 ## Product rules (agreed with the owner, keep them)
 
-- Tried and rejected by the owner, don't bring back: full-screen cover art on series pages (show the whole cover), type tabs hidden behind a filter button, new chapters anywhere on the library's home (no row, no top tab: they belong in Updates at the bottom, quietly), chapters split into groups of 50, guided view (Panels).
+- Tried and rejected by the owner, don't bring back: full-screen cover art on series pages (show the whole cover), type tabs hidden behind a filter button, new chapters anywhere on the library's home (no row, no top tab, no NEW badge on covers: they belong in Updates at the bottom, quietly), chapters split into groups of 50, guided view (Panels).
 
 - Picture content is the core. Light novels and books are setup or Settings options, off by default.
 - **Sources:**

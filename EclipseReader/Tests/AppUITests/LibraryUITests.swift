@@ -79,15 +79,19 @@ final class LibraryUITests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         let landscapeTab = tab("Settings", in: app)
         XCTAssertGreaterThan(landscapeTab.frame.midY, app.windows.firstMatch.frame.height * 0.75)
-        let storage = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Storage")).firstMatch
+        let downloads = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Downloads")).firstMatch
         for _ in 0..<6 {
-            if storage.exists && storage.isHittable { break }
+            if downloads.exists && downloads.isHittable { break }
             app.swipeUp()
         }
-        XCTAssertTrue(storage.exists && storage.isHittable)
-        storage.tap()
+        XCTAssertTrue(downloads.exists && downloads.isHittable)
+        downloads.tap()
         let clearCache = app.buttons["Clear temporary images"]
-        XCTAssertTrue(clearCache.waitForExistence(timeout: 5) && clearCache.isHittable)
+        for _ in 0..<6 {
+            if clearCache.waitForExistence(timeout: 2), clearCache.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(clearCache.exists && clearCache.isHittable)
         XCUIDevice.shared.orientation = .portrait
         tab("Library", in: app).tap()
         XCTAssertTrue(reveal("chapterBrowser", in: app))

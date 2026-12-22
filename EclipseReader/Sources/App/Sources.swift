@@ -271,9 +271,9 @@ struct SourcesPage: View {
                 }
             }
         }
-        .scrollContentBackground(.hidden).background(Eclipse.surface)
+        .scrollContentBackground(.hidden).background(EclipseBackground())
         .eclipseToggles()
-        .navigationTitle("Sources")
+        .navigationTitle("Sources").navigationBarTitleDisplayMode(.inline)
         .toolbar { EditButton() }
         .sheet(item: $editing) { site in SourceEditSheet(site: site).environmentObject(model) }
         .sheet(isPresented: $importing) { SourceListImportSheet().environmentObject(model) }
@@ -374,7 +374,7 @@ struct SourceEditSheet: View {
                     }
                 }
             }
-            .scrollContentBackground(.hidden).background(Eclipse.surface)
+            .scrollContentBackground(.hidden).background(EclipseBackground())
             .eclipseToggles()
             .navigationTitle(isNew ? "New source" : site.name).navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -452,7 +452,7 @@ struct SourceListImportSheet: View {
                 }
                 if let message { Section { Text(message).font(.callout) } }
             }
-            .scrollContentBackground(.hidden).background(Eclipse.surface)
+            .scrollContentBackground(.hidden).background(EclipseBackground())
             .navigationTitle("Add sources").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .fileImporter(isPresented: $picking, allowedContentTypes: [.plainText, .text, .json, .html]) { result in

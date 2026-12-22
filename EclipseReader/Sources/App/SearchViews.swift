@@ -413,7 +413,7 @@ struct MigrateSheet: View {
             }
             .background(EclipseBackground())
             .navigationTitle("Migrate").navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Cancel") { search.cancel(); dismiss() } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { search.cancel(); dismiss() } } }
             .task { if search.sections.isEmpty { runSearch() } }
             .sheet(item: $candidate) { item in
                 MigrateConfirm(series: series, item: item, cancel: { candidate = nil }) {
@@ -613,7 +613,7 @@ struct SimilarSheet: View {
             }
             .background(EclipseBackground())
             .navigationTitle("Like \(matched ?? title)").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .sheet(item: $searching) { item in GlobalSearchSheet(query: item.query).environmentObject(model) }
             .task { await load() }
         }

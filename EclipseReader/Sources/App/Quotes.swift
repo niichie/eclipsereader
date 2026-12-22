@@ -543,7 +543,7 @@ struct HomeSetupSheet: View {
                     Text("What every button and setting does. It's always in Settings › Guide.")
                 }
             }
-            .scrollContentBackground(.hidden).background(Eclipse.surface)
+            .scrollContentBackground(.hidden).background(EclipseBackground())
             .eclipseToggles()
             .navigationTitle("Make it yours").navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Done") { finish(); dismiss() }.fontWeight(.semibold) }

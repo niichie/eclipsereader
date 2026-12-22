@@ -100,6 +100,29 @@ final class ScreenTourChecks: XCTestCase {
         // An iPad-sized page, shown at half size.
         try await show("series wide", wait: 6, NavigationStack { SeriesView(seriesID: moon.id, reader: .constant(nil)) }
             .frame(width: 932, height: 1300).scaleEffect(0.5).frame(width: 466, height: 650))
+        // Marking a whole series read can be taken back, progress and new chapters included.
+        let untouched = model.state
+        model.markAllRead([solo, moon])
+        XCTAssertTrue(model.progress(of: solo).finished && model.progress(of: moon).finished)
+        XCTAssertEqual(model.newCount(solo), 0)
+        model.undoRead()
+        XCTAssertEqual(model.state.progress, untouched.progress)
+        XCTAssertEqual(Set(model.state.newChapterIDs ?? []), Set(untouched.newChapterIDs ?? []))
+        XCTAssertNil(model.readUndo)
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(2))
+            library.markAllRead([moon])
+        }
+        try await show("series undo", wait: 4, NavigationStack { SeriesView(seriesID: moon.id, reader: .constant(nil)) })
+        model.undoRead()
+        model.state = untouched
+        // An empty category, and a series without chapters.
+        model.addCategory("Empty one")
+        let bare = MangaSeries(id: "web-demo-bare", url: URL(string: "https://example.invalid/bare")!, title: "No Chapters Here",
+                               cover: URL(string: "https://example.invalid/cover/bare")!, kind: .web, chapters: [], added: Date())
+        model.state.series = [bare] + (model.state.series ?? [])
+        try await show("library bare series", wait: 6, RootView())
+        model.state = untouched
         // A finished series whose first chapter was opened again says so, and doesn't offer chapter 2.
         let before = model.state
         model.markAllRead([solo])
@@ -127,7 +150,6 @@ final class ScreenTourChecks: XCTestCase {
         try await show("settings downloads", NavigationStack { DownloadSettingsPage() })
         try await show("settings backup", NavigationStack { BackupSettingsPage() })
         try await show("settings tracking", NavigationStack { TrackingSettingsPage() })
-        try await show("settings storage", NavigationStack { StorageSettingsPage() })
         try await show("settings privacy", NavigationStack { PrivacySettingsPage() })
         try await show("settings browser", NavigationStack { BrowserSettingsPage() })
         try await show("settings categories", NavigationStack { CategoriesPage() })

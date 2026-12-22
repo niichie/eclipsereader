@@ -8,6 +8,7 @@ struct SeriesMenu: View {
     let read: (Chapter) -> Void
     let changeCover: () -> Void
     let select: (() -> Void)?
+    let remove: () -> Void
     var body: some View {
         if let chapter = model.resume(item) {
             Button { read(chapter) } label: { Label("Continue \(ChapterText.split(chapter.title).name)", systemImage: "book") }
@@ -38,7 +39,7 @@ struct SeriesMenu: View {
         Button { model.setHidden(!model.isHidden(item), item) } label: {
             Label(model.isHidden(item) ? "Unhide" : "Hide", systemImage: model.isHidden(item) ? "eye" : "eye.slash")
         }
-        Button(role: .destructive) { model.remove(item) } label: { Label("Remove from library", systemImage: "trash") }
+        Button(role: .destructive, action: remove) { Label("Remove from library…", systemImage: "trash") }
     }
 }
 

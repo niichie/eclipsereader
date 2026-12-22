@@ -4,6 +4,16 @@
 
 1.2.2 takes the New chapters tab off the top of the library. New chapters are only in Updates now, where you can swipe one away, clear a series, or clear all.
 
+Also in 1.2.2:
+- Removing a series asks first, and marking a whole series read can be undone for a few seconds.
+- The NEW badge is gone from covers. Updates counts what's new and puts the latest series first.
+- Tap anywhere on the Continue reading card to keep reading. Long-press it for the series page.
+- The series ⋯ menu is shorter, with less-used options under More.
+- Searching your library says when nothing matches, and empty categories explain how to fill them.
+- Tracking has its own sign-in button, and Manage sources is at the top of Browse.
+- Settings: each option is in one place, and Storage moved into Downloads.
+- Tidier buttons, titles and backgrounds, and a reading chart you can read.
+
 1.2.1 takes the extra New chapters row off the library's home, and shows every chapter in one plain list again instead of groups of 50.
 
 **Reading**

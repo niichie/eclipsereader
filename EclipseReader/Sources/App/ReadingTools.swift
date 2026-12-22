@@ -106,7 +106,7 @@ struct PassageTools: View {
                     }
                 }
             }
-            .navigationTitle("Passages")
+            .navigationTitle("Passages").navigationBarTitleDisplayMode(.inline)
             .searchable(text: $query, prompt: "Find in text")
             .toolbar { Button("Done") { dismiss() } }
             .task(id: query) {

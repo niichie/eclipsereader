@@ -79,6 +79,10 @@ struct BrowseView: View {
                     } else {
                         Text("Search every site at once above, or open a site below and tap **Add** on a series. It joins your library with every chapter, ready to read or download.")
                             .font(.subheadline).foregroundStyle(.secondary)
+                        NavigationLink { SourcesPage().environmentObject(model) } label: {
+                            Label("Manage sources", systemImage: "slider.horizontal.3").frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(14).eclipseCard(cornerRadius: 14)
+                        }.buttonStyle(.plain)
                     }
 
                     if !popular.isEmpty {
@@ -106,16 +110,10 @@ struct BrowseView: View {
                     let other = model.sources.filter { $0.category == nil && $0.hidden != true && $0.favorite != true }
                     section("Your sites", detail: other.isEmpty ? "Save any site from the browser’s menu, or add a whole list" : nil) {
                         if !other.isEmpty { siteGrid(other) }
-                        HStack(spacing: 10) {
-                            Button { newSiteName = ""; newSiteURL = ""; addingSite = true } label: {
-                                Label("Add a site", systemImage: "plus.circle").frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(14).eclipseCard(cornerRadius: 14)
-                            }.buttonStyle(.plain)
-                            NavigationLink { SourcesPage().environmentObject(model) } label: {
-                                Label("Manage sources", systemImage: "slider.horizontal.3").frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(14).eclipseCard(cornerRadius: 14)
-                            }.buttonStyle(.plain)
-                        }
+                        Button { newSiteName = ""; newSiteURL = ""; addingSite = true } label: {
+                            Label("Add a site", systemImage: "plus.circle").frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(14).eclipseCard(cornerRadius: 14)
+                        }.buttonStyle(.plain)
                     }
                     if booksOn && searchingText == nil { BooksBrowseSection(browsing: $browsing, opened: $opened) }
                 }
@@ -833,7 +831,7 @@ struct SeriesSheet: View {
         NavigationStack {
             SeriesView(seriesID: series.id, reader: $reader)
                 .toolbar {
-                    ToolbarItem(placement: .topBarLeading) {
+                    ToolbarItem(placement: .confirmationAction) {
                         Button("Done") { dismiss() }.fontWeight(.semibold)
                     }
                 }
