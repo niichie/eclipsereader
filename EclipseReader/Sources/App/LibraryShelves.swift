@@ -200,7 +200,7 @@ struct SeriesBackdrop: View {
             Color.black
             LinearGradient(colors: [tint.opacity(0.36), tint.opacity(0.15), tint.opacity(0.07)], startPoint: .top, endPoint: .bottom)
             if let cover {
-                CoverView(url: cover, referer: referer, maxPixels: 1600)
+                CoverView(url: cover, referer: referer, maxPixels: 1600, backdrop: true)
                     .frame(height: height + pulled)
                     .blur(radius: wide ? 34 : 0)
                     // Darker behind the status bar and behind the title, so both stay readable on pale covers.

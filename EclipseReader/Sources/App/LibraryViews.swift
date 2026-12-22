@@ -1209,7 +1209,7 @@ struct ContinueBar: View {
             ZStack {
                 LinearGradient(colors: [Eclipse.accent.opacity(0.35), Eclipse.surface], startPoint: .leading, endPoint: .trailing)
                 if let cover {
-                    CoverView(url: cover, referer: chapter).scaleEffect(1.25).blur(radius: 28).opacity(0.75)
+                    CoverView(url: cover, referer: chapter, backdrop: true).scaleEffect(1.25).blur(radius: 28).opacity(0.75)
                 }
                 // Keeps the lettering readable whatever the cover's colours.
                 LinearGradient(colors: [.black.opacity(0.4), .black.opacity(0.66)], startPoint: .leading, endPoint: .trailing)
@@ -2133,6 +2133,8 @@ struct CoverView: View {
     var title: String? = nil
     /// How sharp to decode it (long side). Full-width artwork needs more than a grid cover.
     var maxPixels = 720
+    /// Behind other content: nothing at all until the picture is there (no grey card, shimmer or mark).
+    var backdrop = false
     @State private var image: UIImage?
     @MainActor private static let cache = NSCache<NSString, UIImage>()
     /// Covers that just failed are not retried for a few minutes, so scrolling back doesn't spin again.
@@ -2144,11 +2146,13 @@ struct CoverView: View {
         // The base shape takes the size it is offered; the artwork is an overlay so it can never
         // stretch the card, whatever the image's shape (webtoon strips are very tall).
         Rectangle()
-            .fill(LinearGradient(colors: [Eclipse.surfaceHigh, Eclipse.surface], startPoint: .top, endPoint: .bottom))
+            .fill(LinearGradient(colors: backdrop ? [.clear] : [Eclipse.surfaceHigh, Eclipse.surface], startPoint: .top, endPoint: .bottom))
             .overlay(alignment: .top) {
                 if let image {
                     Image(uiImage: image).resizable().scaledToFill()
                         .transition(.opacity)
+                } else if backdrop {
+                    Color.clear
                 } else if failed || url == nil {
                     if let title, !title.isEmpty {
                         TitleCover(title: title)
@@ -2933,7 +2937,6 @@ struct ChapterGroupRow: View {
         }
         .buttonStyle(.plain)
         .listRowSeparator(.hidden)
-        .listRowInsets(EdgeInsets(top: 4, leading: 14, bottom: 4, trailing: 14))
         .accessibilityLabel("\(title), \(read) of \(chapters.count) read")
         .accessibilityHint(open ? "Closes this group" : "Shows these chapters")
     }

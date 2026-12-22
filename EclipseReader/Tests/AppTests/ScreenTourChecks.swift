@@ -20,8 +20,12 @@ final class ScreenTourChecks: XCTestCase {
         previous = LibraryModel.current
         ReaderTestFixture.forced = true
         model = LibraryModel()
+        // The first-launch setup would cover the library.
+        UserDefaults.standard.set(true, forKey: "homeSetupDone")
     }
     override func tearDown() async throws {
+        UserDefaults.standard.removeObject(forKey: "homeSetupDone")
+        UserDefaults.standard.removeObject(forKey: "libraryShowQuote")
         ReaderTestFixture.forced = false
         LibraryModel.current = previous
     }
@@ -69,9 +73,17 @@ final class ScreenTourChecks: XCTestCase {
         let moon = try XCTUnwrap(model.series(id: "web-demo-moon"))
         let solo = try XCTUnwrap(model.series(id: "web-demo-solo"))
 
-        try await show("library", wait: 3, RootView())
-        try await show("series manga", NavigationStack { SeriesView(seriesID: moon.id, reader: .constant(nil)) })
-        try await show("series manhwa", NavigationStack { SeriesView(seriesID: solo.id, reader: .constant(nil)) })
+        model.addCategory("Weekend reads")
+        if let shelf = model.categories.last { model.set(Array(model.librarySeries.prefix(5)), in: shelf, true) }
+        try await show("library", wait: 9, RootView())
+        // Without the launch card, so the home's rows are on screen.
+        UserDefaults.standard.set(false, forKey: "libraryShowQuote")
+        try await show("library rows", wait: 5, RootView())
+        try await show("series manga", wait: 6, NavigationStack { SeriesView(seriesID: moon.id, reader: .constant(nil)) })
+        try await show("series manhwa", wait: 6, NavigationStack { SeriesView(seriesID: solo.id, reader: .constant(nil)) })
+        // An iPad-sized page, shown at half size.
+        try await show("series wide", wait: 6, NavigationStack { SeriesView(seriesID: moon.id, reader: .constant(nil)) }
+            .frame(width: 932, height: 1300).scaleEffect(0.5).frame(width: 466, height: 650))
 
         // Reader: mid-chapter, then the last page (the NEXT pill must go away after a few seconds).
         try await show("reader manga", wait: 3, extra: [("clean", 4)], ReaderView(chapter: moon.chapters[20]))

@@ -472,7 +472,7 @@ struct ReaderView: View {
         // The page fades out behind the controls instead of being cut off by a bar.
         .background(alignment: .top) {
             LinearGradient(colors: [.black.opacity(0.5), .clear], startPoint: .top, endPoint: .bottom)
-                .padding(.bottom, -36).ignoresSafeArea(edges: .top).allowsHitTesting(false)
+                .padding(.bottom, -36).ignoresSafeArea(edges: [.top, .horizontal]).allowsHitTesting(false)
         }
     }
     /// Page slider between previous/next chapter buttons; flipped for right-to-left manga so
@@ -568,7 +568,7 @@ struct ReaderView: View {
         .frame(maxWidth: .infinity)
         .background(alignment: .bottom) {
             LinearGradient(colors: [.clear, .black.opacity(0.5)], startPoint: .top, endPoint: .bottom)
-                .padding(.top, -36).ignoresSafeArea(edges: .bottom).allowsHitTesting(false)
+                .padding(.top, -36).ignoresSafeArea(edges: [.bottom, .horizontal]).allowsHitTesting(false)
         }
     }
     private func chapterButton(_ symbol: String, _ label: String, enabled: Bool, action: @escaping () -> Void) -> some View {
