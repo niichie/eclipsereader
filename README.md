@@ -19,6 +19,16 @@
 
 ---
 
+## New in 1.2
+
+- **No more cut-off lettering.** The automatic border trim keeps anything drawn or written outside the panels, down to a single letter.
+- **New reader controls:** floating dark glass instead of grey bars across the page.
+- **Mark a whole series as read** (or unread) from its page or by long-pressing its cover. A finished series says *Finished* and offers *Read again*.
+- **Series pages** show a description even when the site has none (from AniList), and long chapter lists fold into groups of 50.
+- **Faster:** the library saves in the background and no longer recounts every chapter while you scroll.
+
+Everything else that changed is on the [releases page](https://github.com/niichie/eclipsereader/releases).
+
 ## Features
 
 ### Library
@@ -41,7 +51,7 @@
 - **Page slider preview:** hold the slider and you see the page you'd land on with two pages either side, in reading order.
 - A chapter is **marked read** as soon as its last page (or last pair) is on screen, or when you go on to the next chapter from its last pages.
 - **Rotation lock** in the reader's bottom bar, for reading lying down.
-- Blank white or black scan borders are trimmed automatically.
+- Blank white or black scan borders are trimmed automatically; a border with any drawing or lettering in it is kept.
 - Keyboard and game controller page turns on iPad, auto-scroll for strips, haptics, plus artwork dimming and a warm night filter.
 - On-device **translation of raw chapters** (Vision text recognition and Apple Translation): bubbles are remembered, and a pinned raw series translates every chapter automatically.
 - **Scan enhancer** (on by default, on-device): grey paper turns white, faded ink turns black, JPEG noise is smoothed out and small scans are upscaled to your screen with clean lettering. Manga pages are kept in true greyscale; colour pages keep their colour. Hold two fingers on a page to compare with the original, and switch it off per series from the reader's ⋯ menu.
@@ -87,9 +97,9 @@ Off unless you turn it on in the setup or Settings › Library (adding a book fi
 ## Install (sideload)
 
 1. Download `EclipseReader-unsigned.ipa` from the newest **[release](https://github.com/niichie/eclipsereader/releases)**,
-   or from the newest green **[Actions](https://github.com/niichie/eclipsereader/actions)** run (artifact **EclipseReader-unsigned-IPA**).
+   or from the newest green **[Actions](https://github.com/niichie/eclipsereader/actions)** run (artifact `EclipseReader-<version>-<build>`).
 2. Install it with AltStore, SideStore, Sideloadly, Signulous or your usual signing tool.
-3. Settings › About shows the version, build number and commit (for example `1.1.0 (175 · a56fa3b)`), so you can tell which build you're running.
+3. Settings › About shows the version, build number and commit (for example `1.2.0 (210 · a56fa3b)`), so you can tell which build you're running.
 
 Pushing a tag like `v1.0` builds the IPA and publishes it as a release.
 

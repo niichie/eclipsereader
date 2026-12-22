@@ -1,6 +1,24 @@
 **Vibe coded with Claude and Codex.** The code was written by AI (Anthropic's Claude and OpenAI's Codex) and tested by a human on a real phone. Expect rough edges, and please report bugs in Issues.
 
-## New in 1.1
+## New in 1.2
+
+**Reading**
+- Fixed: lettering outside the panels was cut off by the automatic border trim. Anything drawn or written now stays, down to a single letter.
+- New reader controls: floating dark glass instead of grey bars across the page.
+- Panels (guided view) is gone.
+
+**Series pages**
+- Mark a whole series as read or unread, from its page or by long-pressing its cover.
+- A finished series says Finished and offers Read again. Continue no longer sends you back to chapters you've already read.
+- Series whose site gives no description get one from AniList.
+- Long chapter lists fold into groups of 50, with a button that jumps to where you left off.
+
+**Library**
+- Rows for new chapters and for each of your own categories on the All tab (switch them off with the lines button).
+- A bigger Continue reading card, clearer badges and progress bars, and colours for sources without an icon.
+- Faster: saving happens in the background, and the library no longer recounts every chapter while you scroll.
+
+## Also new since 1.0.1
 
 - **MyAnimeList tracking**, alongside AniList. You sign in on MAL's own page; finished chapters update your list, and progress only moves forward.
 - **Coming from Mihon, Tachiyomi or Tachimanga?** Settings › Backup & restore › Import brings your library, read chapters, categories and AniList/MAL links over from a `.tachibk` backup.

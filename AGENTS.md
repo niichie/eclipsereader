@@ -25,7 +25,7 @@ gh api repos/niichie/eclipsereader/actions/jobs/<JOB_ID>/logs | grep -E "CHECK\|
 Artifacts can't always be downloaded from sandboxes, so read job logs instead.
 
 Current state:
-- `main` is green at `f1b2d99`: 131 Core tests, and the IPA builds.
+- Version 1.2.0 is the current release. Releases: bump `MARKETING_VERSION` in `project.json`, update `.github/release-notes.md` and the README's “New in”, then push a `v*` tag on a green commit.
 - The full device suite passes: `ReaderChecks` (9) and `NovelAndSourceChecks` (6).
 - The novel probes pass.
 
@@ -161,7 +161,7 @@ Comic Book Plus answers directly.
 3. **Duo front screen:** the tab bar shows on the right side. Ask the owner whether that's the “weirdness” they meant (the Updates and History overlap is fixed).
 4. **Kakuyomu tables of contents:** chapter groups are ordered by the work's `tableOfContents` or `tableOfContentsV2` when present, otherwise by first episode date. Confirm the field name on more works.
 5. **Wuxiaworld chapter list:** built from slug numbering (`{prefix}{n}`). If a novel uses irregular slugs, fall back to `LinkedSource.chapterLinks`.
-6. **Releases:** nothing is published to Releases yet. Push a `v*` tag to publish one.
+6. **Releases:** published from `v*` tags. When work lands on `main`, keep the README and the release up to date; the owner looks there.
 7. **Not built:** MangaDex account sync. The planned personal-client form was dropped because it collects credentials.
 
 ## Where the latest IPA is
