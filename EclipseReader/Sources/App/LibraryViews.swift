@@ -216,7 +216,8 @@ struct PhoneTabBar: View {
 }
 
 enum LibraryFilter: String, CaseIterable, Identifiable {
-    case all, favorites, new, reading, downloaded, manga, manhwa, manhua, webtoon, comic, novels, books, files
+    // New chapters live in the Updates tab only, not here.
+    case all, favorites, reading, downloaded, manga, manhwa, manhua, webtoon, comic, novels, books, files
     var id: String { rawValue }
     /// The kind of content a tab shows (the setup's choices put these tabs first).
     var category: SourceCategory? {
@@ -235,7 +236,6 @@ enum LibraryFilter: String, CaseIterable, Identifiable {
         case .all: "All"
         case .favorites: "Favourites"
         case .novels: "Light novels"
-        case .new: "New chapters"
         case .reading: "Reading"
         case .downloaded: "Downloaded"
         case .manga: "Manga"
@@ -312,7 +312,6 @@ struct LibraryView: View {
     private func matches(_ series: MangaSeries, _ filter: LibraryFilter) -> Bool {
         switch filter {
         case .all: true
-        case .new: model.newCount(series) > 0
         case .downloaded: model.downloadedCount(series) > 0 || series.kind == .local
         case .reading: model.lastRead(series) != nil && !model.progress(of: series).finished
         case .favorites: model.isFavorite(series)

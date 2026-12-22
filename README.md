@@ -34,7 +34,7 @@ Everything else that changed is on the [releases page](https://github.com/niichi
 ### Library
 - Mihon-style home that scales with the screen: a cover grid in three sizes, unread / **NEW** / downloaded badges and progress bars.
 - Your own **categories**, each with its own tab.
-- **Tabs with counts** for each type you have (manga, manhwa, manhua, webtoons, comics), plus new chapters, favourites, series you're reading, downloads and what's on your device (light novels and books when you turn those on). The kinds you chose in the setup come first.
+- **Tabs with counts** for each type you have (manga, manhwa, manhua, webtoons, comics), plus favourites, series you're reading, downloads and what's on your device (light novels and books when you turn those on). The kinds you chose in the setup come first.
 - **Series pages** with the whole cover, tinted by its colours. Mark a whole series read (or unread) in one tap. One plain chapter list, with a button to jump to where you left off.
 - **Select several series** to mark read, download, file into a category, hide or remove in one go.
 - **One launch card that doubles as a recommendation:** a quote pulled live from two anime quote databases (Yurippe and AnimeChan) plus a hand-picked list, kept only when AniList readers rate the work 77% or higher and it's a kind you chose (manga, manhwa, manhua, light novels) from a country you chose. Top-rated picks of your kinds fill in where quotes are thin. It shows the cover, score and year; *Read* finds it on every site (light novels on the novel sites), and shuffle shows another. It never repeats a recent one or suggests something already in your library, and it shrinks on small screens.

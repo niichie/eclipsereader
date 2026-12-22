@@ -118,7 +118,7 @@ More detail on the bigger App types:
 
 ## Product rules (agreed with the owner, keep them)
 
-- Tried and rejected by the owner, don't bring back: full-screen cover art on series pages (show the whole cover), type tabs hidden behind a filter button, extra rows such as New chapters on the library's home, chapters split into groups of 50, guided view (Panels).
+- Tried and rejected by the owner, don't bring back: full-screen cover art on series pages (show the whole cover), type tabs hidden behind a filter button, new chapters anywhere on the library's home (no row, no top tab: they belong in Updates at the bottom, quietly), chapters split into groups of 50, guided view (Panels).
 
 - Picture content is the core. Light novels and books are setup or Settings options, off by default.
 - **Sources:**

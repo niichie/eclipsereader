@@ -807,8 +807,9 @@ final class LibraryModel: ObservableObject {
             download(fresh)
         }
     }
-    func clearNew(_ series: MangaSeries) {
-        let ids = Set(series.chapters.map(\.id))
+    func clearNew(_ series: MangaSeries) { clearNew(Set(series.chapters.map(\.id))) }
+    /// Takes chapters out of Updates without marking them read.
+    func clearNew(_ ids: Set<String>) {
         state.newChapterIDs?.removeAll { ids.contains($0) }
         save()
     }

@@ -74,12 +74,16 @@ struct UpdatesView: View {
                                     }.buttonStyle(.plain)
                                     DownloadButton(chapter: chapter)
                                 }
+                                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                                    Button { withAnimation(.snappy) { model.clearNew([chapter.id]) } } label: { Label("Clear", systemImage: "xmark") }
+                                        .tint(Eclipse.accent)
+                                }
                             }
                         } header: {
                             HStack {
                                 Text(series.title).font(.headline).foregroundStyle(.white).lineLimit(2)
                                 Spacer()
-                                Button("Mark seen") { model.clearNew(series) }.font(.caption.weight(.semibold)).foregroundStyle(Eclipse.highlight)
+                                Button("Clear") { withAnimation(.snappy) { model.clearNew(series) } }.font(.caption.weight(.semibold)).foregroundStyle(Eclipse.highlight)
                             }
                             .textCase(nil)
                         }
@@ -88,6 +92,11 @@ struct UpdatesView: View {
             }
             .scrollContentBackground(.hidden).background(EclipseBackground())
             .navigationTitle("Updates")
+            .toolbar {
+                if !items.isEmpty {
+                    Button("Clear all") { withAnimation(.snappy) { model.clearNew(Set(items.map { $0.1.id })) } }
+                }
+            }
             .refreshable { await model.checkForUpdates(force: true) }
             .readerCover(item: $reader)
         }
