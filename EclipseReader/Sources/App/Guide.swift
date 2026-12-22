@@ -14,7 +14,6 @@ struct GuideView: View {
             Section("Reading manga and comics") {
                 item("hand.tap", "Turning pages", "Tap the left or right edge, or swipe. Manga reads right to left, so its left edge goes forward. Tap the middle to show or hide the controls. Keyboards and game controllers turn pages too.")
                 item("book.pages", "LTR · RTL · Scroll", "The first button in the reader's bottom bar sets how this series reads: right-to-left page turns (manga), left-to-right (comics), or one continuous vertical strip (manhwa, manhua, webtoons). It's detected for you; change it when it guesses wrong.")
-                item("square.grid.3x1.below.line.grid.1x2", "Panels (guided view)", "Instead of turning the whole page, an edge tap zooms to the next panel and walks you through the page one panel at a time, then turns the page. Handy on small screens. Pages without clear panel borders turn normally.")
                 item("plus.magnifyingglass", "Zoom", "Double-tap to zoom in (how far is in Settings › Reader), pinch for anything in between.")
                 item("character.bubble", "Translate", "The speech-bubble button reads the text on the page and translates it on your device, drawn over the art or in a side panel. Long-press it in a raw series to always translate that series.")
                 item("bookmark", "Bookmarks", "The bookmark button marks the page you're on. Find them all in the library's ⋯ menu › Bookmarks.")
@@ -23,7 +22,7 @@ struct GuideView: View {
                 item("wand.and.stars", "Enhance scanned pages", "Cleans up scans on this device: grey paper turns white, faded ink turns black, JPEG noise is removed and small pages are upscaled to your screen with sharp lettering. Hold two fingers on a page to see the original. Uses more battery; leave it off for clean digital pages.")
                 item("hand.draw", "Compare a scan", "Hold two fingers on the art to compare the original at the same zoom. To turn enhancing on or off for one series, use the reader's ⋯ menu › Enhance scans for this series.")
                 item("slider.horizontal.3", "Find a page", "Hold and drag the page slider: the page you'd land on shows in the middle, with two pages either side, so you can see where you are. Release to jump, or use Return to go back.")
-                item("crop", "Blank borders", "Plain white or black borders around scanned pages are trimmed automatically so the art fills the screen. Switch it off in Settings › Reader if a page ever looks cut.")
+                item("crop", "Blank borders", "Plain white or black borders around scanned pages are trimmed automatically so the art fills the screen. A border with any drawing or lettering in it is kept. Switch it off in Settings › Reader to always see whole pages.")
                 item("rectangle.split.2x1", "Spreads", "Turn the phone sideways (or unfold the Duo) for two pages side by side. In portrait, a double-page spread can be split into two pages.")
                 item("rectangle.split.2x1", "Pairs", "If double-page art lands split across two pages, tap Pairs in the reader's bottom bar to shift the pairing by one page. It's remembered for that series.")
                 item("lock.rotation", "Rotation lock", "Rotate in the reader's bottom bar keeps the screen the way it faces now, for reading lying down. It stays locked in the reader until you tap it again.")
@@ -32,7 +31,8 @@ struct GuideView: View {
             }
             Section("Your library") {
                 item("plus.circle", "Adding series", "Search every site at once in Browse (your recent searches sit under the search field), open a series and tap Add, or paste a link with the + button. Files (CBZ, CBR, ZIP, PDF, folders of images) import from the + button too.")
-                item("star", "Favourites and categories", "Long-press a cover for options. Favourite a series from its ⋯ menu; make your own shelves in Settings › Library › Categories. Both show as tabs.")
+                item("star", "Favourites and categories", "Long-press a cover for options. Make your own shelves in Settings › Library › Categories; each one gets a row on the library's home and a tab.")
+                item("line.3.horizontal.decrease", "Filter and sort", "The lines button at the top of the library shows only manga, manhwa or another type, only favourites, series you're reading or downloaded ones, and sets the order. The filters you've switched on show under the tabs; tap one to take it off.")
                 item("sparkles", "Updates", "New chapters are checked every few hours when you open the app (pull down to check now). Turn on notifications in the Updates tab.")
                 item("arrow.down.circle", "Downloads", "Download chapters from a series' ⋯ menu or by swiping a chapter. Settings › Downloads has Wi-Fi only, download ahead while reading, and delete after reading.")
                 item("eye.slash", "Hidden series", "Long-press a cover › Hide. Hidden series show again only after Face ID.")

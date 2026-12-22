@@ -931,6 +931,7 @@ struct BookSettingsSheet: View {
                     Text("Curl turns pages like paper, with two pages side by side in landscape. Off slides them instead.")
                 }
             }
+            .eclipseToggles()
             .navigationTitle("Text & pages").navigationBarTitleDisplayMode(.inline)
         }
     }

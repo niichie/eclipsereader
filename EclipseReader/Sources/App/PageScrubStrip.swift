@@ -41,7 +41,7 @@ struct PageScrubStrip: View {
             }
         }
         .padding(.horizontal, 10).padding(.vertical, 8)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14))
+        .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 16))
         .environment(\.layoutDirection, rightToLeft ? .rightToLeft : .leftToRight)
         .animation(.snappy(duration: 0.15), value: target)
         .accessibilityElement(children: .ignore)

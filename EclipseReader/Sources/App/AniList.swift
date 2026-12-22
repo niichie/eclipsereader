@@ -163,6 +163,7 @@ struct TrackingSettingsPage: View {
                 }
             }
         }
+        .eclipseToggles()
         .navigationTitle("Tracking")
         .scrollContentBackground(.hidden).background(EclipseBackground())
     }

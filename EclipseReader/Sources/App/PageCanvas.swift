@@ -208,73 +208,30 @@ actor PageDecoder {
         return DecodedImage(image: UIImage(cgImage: final), sourceRegion: region, needsTiles: !enhance && max(width, height) > Double(max(cg.width, cg.height)) * 1.01, ratio: Double(final.width) / Double(final.height),
                             edges: SpreadSeam.edges(of: final))
     }
-    /// Removes plain white or black scan margins (the bars beside single pages).
-    /// Conservative: an edge row/column is trimmed only when ~98% of it is blank,
-    /// and never more than 15% per side, so artwork is not cut.
+    /// Removes plain white or black scan margins (the bars beside single pages). `PageMargins` decides
+    /// what is blank: anything drawn, down to a single letter, stops the trim.
     static func cropMargins(_ image: CGImage) -> CGRect? {
         let w = image.width, h = image.height
         guard w > 32, h > 32 else { return nil }
-        let scale = min(1, 400.0 / Double(max(w, h)))
+        // At most 4 million pixels, for very tall pages.
+        let scale = min(1, PageMargins.shortSide / Double(min(w, h)), sqrt(4_000_000 / (Double(w) * Double(h))))
         let sw = max(1, Int(Double(w) * scale)), sh = max(1, Int(Double(h) * scale))
         var pixels = [UInt8](repeating: 0, count: sw * sh)
         let drawn: Bool = pixels.withUnsafeMutableBytes { buffer in
             guard let ctx = CGContext(data: buffer.baseAddress, width: sw, height: sh, bitsPerComponent: 8, bytesPerRow: sw,
                                       space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
-            ctx.interpolationQuality = .low
+            ctx.interpolationQuality = .medium
             ctx.draw(image, in: CGRect(x: 0, y: 0, width: sw, height: sh))
             return true
         }
-        guard drawn else { return nil }
         // Row 0 of the buffer is the top of the image.
-        func blank(_ values: [UInt8], white: Bool) -> Bool {
-            let hits = values.reduce(0) { $0 + ((white ? $1 >= 225 : $1 <= 30) ? 1 : 0) }
-            return Double(hits) >= Double(values.count) * 0.98
-        }
-        func column(_ x: Int) -> [UInt8] { (0..<sh).map { pixels[$0 * sw + x] } }
-        func row(_ y: Int) -> [UInt8] { Array(pixels[(y * sw)..<(y * sw + sw)]) }
-        func edge(count: Int, line: (Int) -> [UInt8], reversed: Bool) -> Int {
-            let limit = Int(Double(count) * 0.15)
-            var best = 0
-            for white in [true, false] {
-                var n = 0
-                while n < limit, blank(line(reversed ? count - 1 - n : n), white: white) { n += 1 }
-                best = max(best, n)
-            }
-            return best
-        }
-        // Keep a little paper around the art so text never sits flush against the screen edge.
-        let padX = max(1, Int(Double(sw) * 0.018)), padY = max(1, Int(Double(sh) * 0.012))
-        let left = max(0, edge(count: sw, line: column, reversed: false) - padX)
-        let right = max(0, edge(count: sw, line: column, reversed: true) - padX)
-        let top = max(0, edge(count: sh, line: row, reversed: false) - padY)
-        let bottom = max(0, edge(count: sh, line: row, reversed: true) - padY)
-        guard left + right + top + bottom > 0 else { return nil }
-        let fx = Double(w) / Double(sw), fy = Double(h) / Double(sh)
-        let rect = CGRect(x: Double(left) * fx, y: Double(top) * fy,
-                          width: Double(sw - left - right) * fx, height: Double(sh - top - bottom) * fy).integral
+        guard drawn, let trim = PageMargins.find(gray: pixels, width: sw, height: sh) else { return nil }
+        let width = Double(w), height = Double(h)
+        let rect = CGRect(x: trim.left * width, y: trim.top * height,
+                          width: (1 - trim.left - trim.right) * width, height: (1 - trim.top - trim.bottom) * height).integral
             .intersection(CGRect(x: 0, y: 0, width: w, height: h))
-        guard rect.width > Double(w) * 0.6, rect.height > Double(h) * 0.6 else { return nil }
+        guard rect.width > width * 0.6, rect.height > height * 0.6 else { return nil }
         return rect
-    }
-}
-
-/// Hands a decoded page to the panel finder at a small, fast size.
-private struct PanelSource: @unchecked Sendable {
-    let image: CGImage
-    static func detect(_ source: PanelSource, rightToLeft: Bool) -> [PanelRect] {
-        let image = source.image
-        let scale = min(1, 420.0 / Double(max(image.width, image.height)))
-        let w = max(1, Int(Double(image.width) * scale)), h = max(1, Int(Double(image.height) * scale))
-        var gray = [UInt8](repeating: 255, count: w * h)
-        let drawn: Bool = gray.withUnsafeMutableBytes { buffer in
-            guard let ctx = CGContext(data: buffer.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w,
-                                      space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
-            ctx.interpolationQuality = .medium
-            ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
-            return true
-        }
-        guard drawn else { return [] }
-        return PanelDetector.panels(gray: gray, width: w, height: h, rightToLeft: rightToLeft)
     }
 }
 
@@ -329,10 +286,6 @@ final class ZoomPageView: UIView, UIScrollViewDelegate {
     /// Part of a continuous vertical strip: pinned to the top, sub-pixel overflow ignored.
     var seamless = false
     private(set) var pageIndex = 0
-    /// Guided view: the page's panels in reading order, and which one is showing (-1 = the whole page).
-    private var panels: [PanelRect] = []
-    private var panelIndex = -1
-    private var panelWork: Task<Void, Never>?
     /// Posted with the page index when "Set as cover" is chosen from a page's long-press menu.
     static let useAsCover = Notification.Name("EclipseUsePageAsCover")
     override init(frame: CGRect) {
@@ -421,7 +374,6 @@ final class ZoomPageView: UIView, UIScrollViewDelegate {
                     } else {
                         resetFit(); restoreViewport(); scheduleDetail(); loaded(index, decoded.ratio)
                     }
-                    findPanels(rightToLeft: preferences.direction == .rightToLeft)
                 } catch is CancellationError { }
                 catch let e as URLError where e.code == .cancelled { }
                 catch {
@@ -444,55 +396,9 @@ final class ZoomPageView: UIView, UIScrollViewDelegate {
         }
         start?()
     }
-    func cancel() { clearDetail(); work?.cancel(); work = nil; panelWork?.cancel(); start = nil; imageView.image = nil }
+    func cancel() { clearDetail(); work?.cancel(); work = nil; start = nil; imageView.image = nil }
 
-    // MARK: Guided view
-    private func findPanels(rightToLeft: Bool) {
-        panels = []; panelIndex = -1; panelWork?.cancel()
-        guard preference.guided == true, preference.mode == .paged, let cg = imageView.image?.cgImage else { return }
-        let box = PanelSource(image: cg)
-        panelWork = Task { [weak self] in
-            let found = await Task.detached(priority: .utility) { PanelSource.detect(box, rightToLeft: rightToLeft) }.value
-            guard !Task.isCancelled, let self else { return }
-            self.panels = found
-        }
-    }
-    /// Moves to the next or previous panel. Returns false when the page should turn instead.
-    func stepPanel(forward: Bool) -> Bool {
-        guard preference.guided == true, panels.count >= 2, imageView.image != nil else { return false }
-        if forward {
-            guard panelIndex < panels.count - 1 else { panelIndex = -1; return false }
-            panelIndex += 1
-        } else {
-            guard panelIndex >= 0 else { return false }
-            panelIndex -= 1
-        }
-        showPanel()
-        return true
-    }
-    private func showPanel() {
-        let animated = !UIAccessibility.isReduceMotionEnabled
-        guard panels.indices.contains(panelIndex), let image = imageView.image else {
-            UIView.animate(withDuration: animated ? 0.35 : 0) { self.scroll.setZoomScale(self.baseScale, animated: false); self.centerImage() }
-            return
-        }
-        let panel = panels[panelIndex]
-        let size = image.size
-        // A little paper around the panel, then fit it to the screen's shape.
-        var rect = CGRect(x: panel.x * size.width, y: panel.y * size.height, width: panel.width * size.width, height: panel.height * size.height)
-            .insetBy(dx: -size.width * 0.015, dy: -size.height * 0.015)
-            .intersection(CGRect(origin: .zero, size: size))
-        let aspect = bounds.width / max(1, bounds.height)
-        if rect.width / rect.height > aspect {
-            let h = rect.width / aspect; rect = rect.insetBy(dx: 0, dy: -(h - rect.height) / 2)
-        } else {
-            let w = rect.height * aspect; rect = rect.insetBy(dx: -(w - rect.width) / 2, dy: 0)
-        }
-        UIView.animate(withDuration: animated ? 0.38 : 0, delay: 0, options: [.curveEaseInOut]) {
-            self.scroll.zoom(to: rect, animated: false)
-        }
-    }
-    func suspend() { clearDetail(); panelWork?.cancel(); work?.cancel(); work = nil; imageView.image = nil }
+    func suspend() { clearDetail(); work?.cancel(); work = nil; imageView.image = nil }
     func resume() { if imageView.image == nil && work == nil { start?() } }
     func updatePreferences(_ preferences: ReaderPreferences) {
         let changedFit = preference.fit != preferences.fit
@@ -523,7 +429,6 @@ final class ZoomPageView: UIView, UIScrollViewDelegate {
     }
     private func resetFit() {
         guard let image = imageView.image, bounds.width > 0, bounds.height > 0 else { return }
-        panelIndex = -1
         scroll.minimumZoomScale = 0.001; scroll.maximumZoomScale = 8
         scroll.zoomScale = 1
         imageView.frame = CGRect(origin: .zero, size: image.size); scroll.contentSize = image.size
@@ -673,8 +578,6 @@ final class PageCanvasController: UIViewController {
         }
     }
     func releaseImages() { canvases.forEach { $0.suspend() } }
-    /// Guided view works on single pages; spreads turn as usual.
-    func stepPanel(forward: Bool) -> Bool { canvases.count == 1 ? canvases[0].stepPanel(forward: forward) : false }
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated); canvases.forEach { $0.resume() }
     }
@@ -702,12 +605,7 @@ extension ZoomPageView: @preconcurrency UIEditMenuInteractionDelegate {
         let cover = UIAction(title: "Set as cover", image: UIImage(systemName: "photo")) { _ in
             NotificationCenter.default.post(name: ZoomPageView.useAsCover, object: nil, userInfo: ["index": index])
         }
-        var actions: [UIMenuElement] = [share, save, cover]
-        if panelIndex >= 0 {
-            actions.append(UIAction(title: "Whole page") { [weak self] _ in self?.panelIndex = -1; self?.showPanel() })
-            actions.append(UIAction(title: "Skip panel") { [weak self] _ in _ = self?.stepPanel(forward: true) })
-        }
-        return UIMenu(children: actions)
+        return UIMenu(children: [share, save, cover])
     }
     private func present(_ controller: UIViewController) {
         var top = window?.rootViewController

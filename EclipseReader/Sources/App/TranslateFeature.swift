@@ -458,6 +458,9 @@ struct TranslationBar: View {
                 .accessibilityLabel("Turn off translation")
         }
         .font(.title3).foregroundStyle(.white)
-        .padding(.horizontal, 16).padding(.vertical, 10).background(.ultraThinMaterial)
+        .padding(.horizontal, 16).padding(.vertical, 10)
+        .readerGlass(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .frame(maxWidth: 620)
+        .padding(.horizontal, 10).padding(.bottom, 8)
     }
 }

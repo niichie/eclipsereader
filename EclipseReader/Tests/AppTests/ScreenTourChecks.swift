@@ -31,7 +31,7 @@ final class ScreenTourChecks: XCTestCase {
         window.frame = scene.coordinateSpace.bounds
         window.windowLevel = .normal + 5
         window.overrideUserInterfaceStyle = .dark
-        window.rootViewController = UIHostingController(rootView: AnyView(view.environmentObject(model).preferredColorScheme(.dark)))
+        window.rootViewController = UIHostingController(rootView: AnyView(view.environmentObject(model).preferredColorScheme(.dark).tint(.white)))
         window.makeKeyAndVisible()
         try await Task.sleep(for: .seconds(seconds))
         snap(name, window)
@@ -101,7 +101,9 @@ final class ScreenTourChecks: XCTestCase {
         try await show("add manga", AddMangaView { _ in })
         try await show("import library", MihonImportSheet())
         try await show("tracking sheet", AniListLinkSheet(series: moon))
-        try await show("library options", LibraryOptionsSheet())
+        try await show("library options", LibraryOptionsSheet(
+            narrowing: .constant(LibraryNarrowing(kind: .manga)),
+            choices: [.init(filter: .manga, count: 4), .init(filter: .manhwa, count: 2), .init(filter: .comic, count: 1), .init(filter: .reading, count: 3)]))
         try await show("bookmarks", BookmarksSheet { _ in })
         try await show("search", wait: 3, GlobalSearchSheet(query: "blade"))
     }

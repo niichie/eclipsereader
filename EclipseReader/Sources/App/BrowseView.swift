@@ -251,7 +251,7 @@ struct BrowseView: View {
     private func siteGrid(_ sites: [SavedSite]) -> some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: 10)], spacing: 10) {
             ForEach(sites) { site in
-                SiteRow(name: site.name, host: site.url.host ?? "", note: site.note, symbol: site.category?.symbol ?? "bookmark.fill",
+                SiteRow(name: site.name, host: site.url.host ?? "", note: site.note,
                         native: site.native == true) {
                     if site.url == ReadBerserkParser.home { opened = model.berserk }
                     else { browsing = BrowseTarget(url: site.url) }
@@ -275,13 +275,12 @@ private struct SiteRow: View {
     let name: String
     let host: String
     let note: String?
-    let symbol: String
     var native = false
     let action: () -> Void
     var body: some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                SiteIcon(host: host, symbol: symbol)
+                SiteIcon(host: host, name: name)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
                         Text(name).font(.headline).lineLimit(1)
@@ -301,14 +300,17 @@ private struct SiteRow: View {
     }
 }
 
-/// The site's own icon when it has one, otherwise a symbol on the accent colour.
+/// The site's own icon when it has one, otherwise its initial on a colour of its own, so sources can be
+/// told apart at a glance.
 private struct SiteIcon: View {
     let host: String
-    let symbol: String
+    let name: String
     var body: some View {
+        let hue = Eclipse.hue(for: name)
         ZStack {
-            RoundedRectangle(cornerRadius: 10).fill(Eclipse.accent.opacity(0.22))
-            Image(systemName: symbol).foregroundStyle(Eclipse.highlight)
+            LinearGradient(colors: [Color(hue: hue, saturation: 0.6, brightness: 0.55), Color(hue: hue, saturation: 0.7, brightness: 0.26)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+            Text(name.prefix(1).uppercased()).font(.system(size: 20, weight: .black, design: .serif)).foregroundStyle(.white)
             if !host.isEmpty, let url = URL(string: "https://\(host)/apple-touch-icon.png") {
                 AsyncImage(url: url) { phase in
                     if let image = phase.image { image.resizable().scaledToFill() }

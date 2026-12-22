@@ -23,7 +23,9 @@
 
 ### Library
 - Mihon-style home that scales with the screen: a cover grid in three sizes, unread / **NEW** / downloaded badges and progress bars.
-- Tabs with counts: All, **Favourites**, your own **categories**, Reading, New, Downloaded, Manga, Manhwa, Manhua, Webtoons, Comics, On device (plus Light novels and Books when you turn those on). The kinds you chose in the setup come first.
+- **Rows on the home:** new chapters, then each of your own **categories**, above the full cover grid. Categories are tabs too.
+- **One filter button:** show only manga, manhwa, manhua, webtoons, comics or what's on your device, only **favourites**, series you're reading or downloaded ones (plus light novels and books when you turn those on). Switched-on filters show under the tabs. The kinds you chose in the setup come first.
+- **Series pages** built around the cover: its art fills the top of the screen and its colours tint the page. Long chapter lists fold into groups of 50, with a button to jump to where you left off.
 - **Select several series** to mark read, download, file into a category, hide or remove in one go.
 - **One launch card that doubles as a recommendation:** a quote pulled live from two anime quote databases (Yurippe and AnimeChan) plus a hand-picked list, kept only when AniList readers rate the work 77% or higher and it's a kind you chose (manga, manhwa, manhua, light novels) from a country you chose. Top-rated picks of your kinds fill in where quotes are thin. It shows the cover, score and year; *Read* finds it on every site (light novels on the novel sites), and shuffle shows another. It never repeats a recent one or suggests something already in your library, and it shrinks on small screens.
 - A **first-launch setup** asks what you're into (manga, manhwa, manhua, webtoons, comics; light novels and books as options), where from (Japan, Korea, China, Taiwan; raws too), and what the home shows. Change any of it in Settings › Library.
@@ -39,7 +41,6 @@
 - **Page slider preview:** hold the slider and you see the page you'd land on with two pages either side, in reading order.
 - A chapter is **marked read** as soon as its last page (or last pair) is on screen, or when you go on to the next chapter from its last pages.
 - **Rotation lock** in the reader's bottom bar, for reading lying down.
-- **Panels (guided view):** finds the panels on a page; edge taps zoom panel by panel (right to left for manga), then turn the page.
 - Blank white or black scan borders are trimmed automatically.
 - Keyboard and game controller page turns on iPad, auto-scroll for strips, haptics, plus artwork dimming and a warm night filter.
 - On-device **translation of raw chapters** (Vision text recognition and Apple Translation): bubbles are remembered, and a pinned raw series translates every chapter automatically.
@@ -54,7 +55,7 @@ Off unless you turn it on in the setup or Settings › Library; eclipsereader is
 - Offline downloads, bookmarks, progress and updates, like any series. Light novel EPUBs can be shelved with novels instead of books.
 
 ### Books (optional)
-Off unless you turn it on in the setup or Settings › Library (adding a book file turns it on). With books off, the Books tab and book search are hidden. There are no book quotes or book recommendations either way.
+Off unless you turn it on in the setup or Settings › Library (adding a book file turns it on). With books off, the Books filter and book search are hidden. There are no book quotes or book recommendations either way.
 - Reads **EPUB, MOBI, AZW3, FB2, TXT, RTF, HTML, DOCX and ODT**, set like a printed book: left to right, page curl, two pages side by side in landscape, running heads and page numbers.
 - Eight typefaces, size, spacing, margins, justification, and night, dusk, sepia or paper themes.
 - Covers fetched automatically from Open Library and Google Books.
@@ -116,7 +117,7 @@ Every push builds an unsigned IPA in GitHub Actions, after the core tests pass. 
 
 | Path | What's there |
 | --- | --- |
-| `EclipseReader/Sources/Core` | Site reading (MangaDex / WeebCentral / WEBTOON adapters, generic page detection), search, book formats, panel detection, AniList, models, archives. No UI. |
+| `EclipseReader/Sources/Core` | Site reading (MangaDex / WeebCentral / WEBTOON adapters, generic page detection), search, book formats, border trimming, AniList, models, archives. No UI. |
 | `EclipseReader/Sources/App` | SwiftUI app: library, series page, manga and book readers (UIKit page curl and vertical strips), browser, settings. |
 | `EclipseReader/Tests` | Core unit tests, the live source probe, and on-device reader checks. |
 | `EclipseReader/Docs` | Architecture notes and troubleshooting. |

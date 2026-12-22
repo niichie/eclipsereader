@@ -255,8 +255,6 @@ public struct ReaderPreferences: Codable, Equatable, Sendable {
     public var enhance: Bool?
     /// Show two-page scans as two single pages in portrait. nil means on.
     public var splitSpreads: Bool?
-    /// Guided view: step through a page panel by panel. nil means off.
-    public var guided: Bool?
     /// Colour around and between pages. nil means black.
     public var backdrop: ReaderBackdrop?
     public init() {}

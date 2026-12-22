@@ -58,14 +58,16 @@ struct UpdatesView: View {
                     if let entries = grouped[seriesID], let series = entries.first?.0 {
                         Section {
                             ForEach(entries.map { $0.1 }.sorted { ChapterOrder.natural($0.title, $1.title) }) { chapter in
+                                let parts = ChapterText.split(chapter.title)
                                 HStack(spacing: 12) {
                                     Button { reader = chapter } label: {
                                         HStack(spacing: 12) {
                                             CoverView(url: model.cover(for: series), referer: series.chapters.first)
                                                 .frame(width: 40, height: 57).clipShape(RoundedRectangle(cornerRadius: 6))
                                             VStack(alignment: .leading, spacing: 3) {
-                                                Text(ChapterText.split(chapter.title).name).font(.subheadline.weight(.semibold)).lineLimit(2)
-                                                Text(series.title).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                                Text(parts.name).font(.subheadline.weight(.semibold)).lineLimit(2)
+                                                // The series is named just above; the row says when the chapter came out.
+                                                if let date = parts.date { Text(date).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
                                             }
                                             Spacer(minLength: 0)
                                         }.contentShape(Rectangle())
@@ -75,10 +77,11 @@ struct UpdatesView: View {
                             }
                         } header: {
                             HStack {
-                                Text(series.title)
+                                Text(series.title).font(.headline).foregroundStyle(.white).lineLimit(2)
                                 Spacer()
-                                Button("Mark seen") { model.clearNew(series) }.font(.caption)
+                                Button("Mark seen") { model.clearNew(series) }.font(.caption.weight(.semibold)).foregroundStyle(Eclipse.highlight)
                             }
+                            .textCase(nil)
                         }
                     }
                 }

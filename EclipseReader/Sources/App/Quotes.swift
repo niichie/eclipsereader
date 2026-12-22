@@ -506,11 +506,11 @@ struct HomeSetupSheet: View {
                                kind.title, detail(kind), kind.symbol)
                     }
                 } header: { Text("What are you into?") } footer: {
-                    Text("Your picks come first in the library tabs and in Browse, and the launch card only suggests these.")
+                    Text("Your picks come first in the library's filters and in Browse, and the launch card only suggests these.")
                 }
                 Section {
                     option($novels, "Light novels & web novels", "Novels too: Syosetu, Kakuyomu, Wuxiaworld or any novel site, set like a printed book.", "text.book.closed")
-                    option($books, "Books", "Normal books (EPUB, Kindle, FB2, TXT…), set like a printed book. Adds a Books tab and free classics in Browse.", "books.vertical")
+                    option($books, "Books", "Normal books (EPUB, Kindle, FB2, TXT…), set like a printed book. Adds a Books filter and free classics in Browse.", "books.vertical")
                 } header: { Text("Reading beyond comics") } footer: {
                     Text("Both are optional; eclipsereader is a comics reader first.")
                 }
@@ -544,6 +544,7 @@ struct HomeSetupSheet: View {
                 }
             }
             .scrollContentBackground(.hidden).background(Eclipse.surface)
+            .eclipseToggles()
             .navigationTitle("Make it yours").navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Done") { finish(); dismiss() }.fontWeight(.semibold) }
             .onDisappear { finish() }

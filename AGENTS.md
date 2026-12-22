@@ -60,6 +60,8 @@ Swift 6 strict concurrency is on. `LibraryModel` is a main-actor `ObservableObje
 | `Search.swift` | `SearchSource` and `GlobalSearch`, including the `.syosetu` and `.kakuyomu` kinds |
 | `Novels.swift` | `NovelText.extract` (reader mode), `Syosetu`, `Kakuyomu`, `Wuxiaworld`, `NovelSource` |
 | `SourceManifest.swift` | Decodes `DefaultSources.json`; `parseList` for pasted lists |
+| `ChapterGroups.swift` | Splits long chapter lists into groups of 50 |
+| `PageMargins.swift` | Finds blank scan borders to trim. Any ink on a line, down to one letter, stops the trim; never loosen this to a percentage |
 | `Rar.swift` | `RarIndex`: reads RAR4/RAR5 tables of contents and extracts stored entries only |
 | `LaunchQuotes.swift` + `CuratedQuotes.swift` | Launch card (see below) |
 | `Books.swift`, `Archive.swift`, `FreeBooks.swift` | EPUB/MOBI/FB2/TXT/DOCX…, ZIP, Standard Ebooks / Gutenberg |
@@ -83,10 +85,11 @@ More detail on the bigger types:
 | `Sources.swift` | `Interests` (setup choices), source management on the model, `SiteSessions`, `SourcesPage`, `SourceEditSheet`, `SourceListImportSheet` (see below) |
 | `BookReader.swift` | `BookTypesetter`, `BookPagerController`, `BookReaderView` (see below) |
 | `ReaderView.swift` | Manga reader. Routes book chapters to `BookReaderView` and novel chapters to `NovelReaderView` |
-| `ReaderContainerController.swift`, `PageCanvas.swift` | Paged and vertical image reader, page decode (border trim, enhance), panel finding |
+| `ReaderContainerController.swift`, `PageCanvas.swift` | Paged and vertical image reader, page decode (border trim, enhance) |
 | `BrowseView.swift` | Browse sections from sources, the in-app `MangaBrowserView` (Add, Read here, downloads into the library), `AddPreviewSheet` (manga or novel) |
 | `SearchViews.swift` | `GlobalSearchModel.sources(saved:novels:)`, `GlobalSearchSheet(query:novels:nativeQuery:)`, `SimilarSheet`, `MigrateSheet` |
 | `LibraryViews.swift` | Root tabs, library grid and tabs (`LibraryFilter`), `SeriesView`, all Settings pages, `BookmarksSheet`, categories |
+| `LibraryShelves.swift` | Home rows (`LibraryShelf`), the filter model and chips (`LibraryNarrowing`), a cover's long-press menu (`SeriesMenu`), the series page's art (`SeriesBackdrop`) |
 | `Quotes.swift` | `SpotlightStore` (quote and pick queue), `SpotlightCard`, `HomeSetupSheet` (first-launch setup) |
 | `Guide.swift` | Plain-language guide (Settings › Guide, the end of setup, and reader settings) |
 | `LocalBooks.swift` | Files import: CBZ/ZIP, CBR (stored RAR via `importRar`), PDF, images, folders |

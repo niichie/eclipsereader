@@ -189,8 +189,11 @@ struct PhoneTabBar: View {
                                         .offset(x: 11, y: -4)
                                 }
                             }
+                            .padding(.horizontal, 15).padding(.vertical, 1)
+                            .background(on ? Eclipse.accent.opacity(0.38) : Color.clear, in: Capsule())
+                            .animation(.snappy(duration: 0.2), value: on)
                         Text(item.title)
-                            .font(.system(size: 10, weight: .medium))
+                            .font(.system(size: 10, weight: on ? .bold : .medium))
                             .lineLimit(1).minimumScaleFactor(0.8)
                     }
                     .foregroundStyle(on ? Color.white : Color.white.opacity(0.45))
@@ -206,6 +209,7 @@ struct PhoneTabBar: View {
         }
         .padding(.top, 3)
         .frame(height: Self.height)
+        .background(Color.black.opacity(0.66), ignoresSafeAreaEdges: .bottom)
         .background(.ultraThinMaterial, ignoresSafeAreaEdges: .bottom)
         .overlay(alignment: .top) { Rectangle().fill(Eclipse.hairline).frame(height: 0.5) }
     }
@@ -214,7 +218,7 @@ struct PhoneTabBar: View {
 enum LibraryFilter: String, CaseIterable, Identifiable {
     case all, favorites, new, reading, downloaded, manga, manhwa, manhua, webtoon, comic, novels, books, files
     var id: String { rawValue }
-    /// The kind of content a tab shows (the setup's choices put these tabs first).
+    /// The kind of content a filter shows (the setup's choices put these first).
     var category: SourceCategory? {
         switch self {
         case .manga: .manga
@@ -264,7 +268,13 @@ struct LibraryView: View {
     @State private var openSeries: MangaSeries?
     @State private var query = ""
     @State private var searching = false
+    /// The tab showing: everything, or only series with new chapters (`categoryID` for your own shelves).
     @State private var filter: LibraryFilter = .all
+    /// Type and status, from the filter sheet.
+    @State private var narrowing = LibraryNarrowing()
+    @AppStorage("libraryShelves") private var shelvesOn = true
+    /// The shelf cover a series was opened from, so its page grows out of that cover.
+    @State private var openedFrom: (series: String, source: String)?
     @AppStorage("librarySort") private var sortRaw = LibrarySort.recent.rawValue
     @AppStorage("libraryShowContinue") private var showContinue = true
     @AppStorage("libraryShowQuote") private var showQuote = true
@@ -326,8 +336,11 @@ struct LibraryView: View {
         let list = model.librarySeries.filter { series in
             (booksOn || !series.isPlainBook) && (Features.novelsOn || !series.isNovel)
                 && (query.isEmpty || series.title.localizedCaseInsensitiveContains(query)) && matches(series, filter)
-                && (shelf?.contains(series.id) ?? true)
+                && (shelf?.contains(series.id) ?? true) && narrowing.chosen.allSatisfy { matches(series, $0) }
         }
+        return sorted(list)
+    }
+    private func sorted(_ list: [MangaSeries]) -> [MangaSeries] {
         switch sort {
         case .title: return list.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
         case .added: return list.sorted { $0.added > $1.added }
@@ -338,19 +351,48 @@ struct LibraryView: View {
             }
         }
     }
-    /// Tabs with something in them (All always shows), with counts like Mihon's categories.
+    /// Series the library shows at all: books and novels only when they're turned on.
+    private var shown: [MangaSeries] {
+        model.librarySeries.filter { (booksOn || !$0.isPlainBook) && (Features.novelsOn || !$0.isNovel) }
+    }
+    /// All, and New chapters when there are some. Your categories sit beside them; types and status are filters.
     private var tabs: [(LibraryFilter, Int)] {
-        // Content tabs follow the setup: the kinds you chose come first.
+        let list = shown
+        let new = list.filter { matches($0, .new) }.count
+        var result: [(LibraryFilter, Int)] = [(LibraryFilter.all, list.count)]
+        if new > 0 || filter == .new { result.append((LibraryFilter.new, new)) }
+        return result
+    }
+    /// What the filter sheet offers: only filters that leave something. The kinds you chose in the setup come first.
+    private var filterChoices: [LibraryFilterChoice] {
+        let list = shown
         let chosen = Interests.categories
-        let content = LibraryFilter.allCases.filter { $0.category != nil }
-        let ordered = LibraryFilter.allCases.filter { $0.category == nil && $0 != .books && $0 != .files }
-            + content.filter { chosen.contains($0.category!) } + content.filter { !chosen.contains($0.category!) } + [.books, .files]
+        let kinds = LibraryFilter.allCases.filter { $0.category != nil }
+        let ordered = LibraryNarrowing.statuses + kinds.filter { chosen.contains($0.category!) }
+            + kinds.filter { !chosen.contains($0.category!) } + [.books, .files]
         return ordered.compactMap { item in
-            if item == .books && !booksOn { return nil }
-            if item == .novels && !Features.novelsOn { return nil }
-            let count = model.librarySeries.filter { matches($0, item) && (booksOn || !$0.isPlainBook) && (Features.novelsOn || !$0.isNovel) }.count
-            return item == .all || count > 0 || item == filter ? (item, count) : nil
+            let count = list.filter { matches($0, item) }.count
+            return count > 0 || narrowing.chosen.contains(item) ? LibraryFilterChoice(filter: item, count: count) : nil
         }
+    }
+    /// The All tab with nothing narrowing it: the launch card, shelves and recommendations live here.
+    private var atHome: Bool { query.isEmpty && filter == .all && categoryID == nil && !narrowing.isActive }
+    private struct Shelf: Identifiable {
+        let id: String
+        let title: String
+        let series: [MangaSeries]
+        /// nil: the New chapters shelf.
+        let category: String?
+    }
+    /// The home's rows: new chapters, then each category with something in it.
+    private var shelves: [Shelf] {
+        let list = shown
+        let new = Shelf(id: "new", title: "New chapters", series: sorted(list.filter { model.newCount($0) > 0 }), category: nil)
+        let own = model.categories.map { category in
+            let members = Set(category.seriesIDs)
+            return Shelf(id: "category-" + category.id, title: category.name, series: sorted(list.filter { members.contains($0.id) }), category: category.id)
+        }
+        return ([new] + own).filter { !$0.series.isEmpty }
     }
 
     /// Follow the reader’s current chapter, including unshelved titles.
@@ -372,7 +414,7 @@ struct LibraryView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
                         // One card: a line from a top-rated series is the recommendation.
-                        if query.isEmpty, showQuote, !quoteClosed, filter == .all, categoryID == nil {
+                        if atHome, showQuote, !quoteClosed {
                             if let card = spotlights.current {
                                 let spotlight = card.item
                                 SpotlightCard(card: card, width: contentWidth, owned: ownedSeries(spotlight) != nil, shuffling: spotlights.loadingManga,
@@ -383,11 +425,30 @@ struct LibraryView: View {
                                 SpotlightPlaceholder(width: contentWidth)
                             }
                         }
-                        if query.isEmpty, showContinue, filter == .all, categoryID == nil, let chapter = model.lastChapter {
+                        if atHome, showContinue, let chapter = model.lastChapter {
                             ContinueBar(chapter: chapter, resume: { reader = chapter },
                                         open: { openSeries = model.series(id: model.seriesID(for: chapter)) })
                         }
+                        if atHome, shelvesOn, !selecting {
+                            let rows = shelves
+                            ForEach(rows) { shelf in
+                                LibraryShelf(model: model, id: shelf.id, title: shelf.title, series: shelf.series, width: contentWidth, zoom: zoom,
+                                             reader: $reader,
+                                             open: { series in
+                                                 openedFrom = (series.id, LibraryShelf.zoomID(shelf: shelf.id, series: series.id))
+                                                 openSeries = series
+                                             },
+                                             showAll: {
+                                                 withAnimation(.snappy) {
+                                                     if let category = shelf.category { categoryID = category } else { filter = .new }
+                                                 }
+                                             },
+                                             startSelecting: { id in withAnimation(.snappy) { selecting = true; selection = [id] } })
+                            }
+                            if !rows.isEmpty { Text("Everything").font(.title3.weight(.bold)).padding(.top, 4) }
+                        }
                         LibraryGrid(series: visible, reader: $reader, openSeries: $openSeries, zoom: zoom, width: contentWidth,
+                                    opening: { openedFrom = nil },
                                     selection: selecting ? $selection : nil, startSelecting: { id in
                                         withAnimation(.snappy) { selecting = true; selection = [id] }
                                     })
@@ -422,12 +483,11 @@ struct LibraryView: View {
                                 .buttonStyle(PressableStyle())
                             }
                         }
-                        if query.isEmpty && filter == .all && categoryID == nil && showDiscover {
+                        if atHome && showDiscover {
                             DiscoverStrip(openSeries: $openSeries, search: $shelfSearch, width: contentWidth)
                         }
                         // Recreate the shelf when the reader switches works, including identically titled adaptations.
-                        if query.isEmpty && categoryID == nil && showBecause, let recent = recentSeries,
-                           filter == .all || matches(recent, filter) {
+                        if atHome, showBecause, let recent = recentSeries {
                             if recent.readsAsText {
                                 TextRecommendationStrip(series: recent, width: contentWidth, openSeries: $openSeries, search: $shelfSearch)
                                     .id(recent.id)
@@ -437,7 +497,14 @@ struct LibraryView: View {
                                     .id(recent.id)
                             }
                         }
-                        if visible.isEmpty && query.isEmpty {
+                        if visible.isEmpty && query.isEmpty && narrowing.isActive {
+                            ContentUnavailableView {
+                                Label("No series match these filters", systemImage: "line.3.horizontal.decrease")
+                            } actions: {
+                                Button("Clear filters") { withAnimation(.snappy) { narrowing = LibraryNarrowing() } }
+                                    .buttonStyle(.borderedProminent).tint(Eclipse.accent)
+                            }
+                        } else if visible.isEmpty && query.isEmpty {
                             ContentUnavailableView {
                                 Label(query.isEmpty ? "Nothing here yet" : "No matches", systemImage: "books.vertical")
                             } description: {
@@ -491,7 +558,7 @@ struct LibraryView: View {
                     }
                 }.environmentObject(model)
             }
-            .sheet(isPresented: $options) { LibraryOptionsSheet().environmentObject(model).presentationDetents([.medium, .large]) }
+            .sheet(isPresented: $options) { LibraryOptionsSheet(narrowing: $narrowing, choices: filterChoices).environmentObject(model).presentationDetents([.medium, .large]) }
             .sheet(isPresented: $searchingEverywhere) { GlobalSearchSheet(query: query).environmentObject(model) }
             .sheet(item: $bookSearch) { item in BookSearchSheet(query: item.query).environmentObject(model) }
             .sheet(item: $shelfSearch) { item in
@@ -514,7 +581,7 @@ struct LibraryView: View {
                 HomeSetupSheet().presentationDetents([.medium, .large])
             }
             .navigationDestination(item: $openSeries) { series in
-                SeriesView(seriesID: series.id, reader: $reader).zoomDestination(series.id, in: zoom)
+                SeriesView(seriesID: series.id, reader: $reader).zoomDestination(openedFrom?.series == series.id ? openedFrom?.source ?? series.id : series.id, in: zoom)
             }
             .task {
                 if model.state.showsBerserk == true && model.state.chapters.isEmpty && !ProcessInfo.processInfo.arguments.contains("--ui-testing") { await model.refresh() }
@@ -581,7 +648,12 @@ struct LibraryView: View {
                         withAnimation(.snappy) { searching = true }
                         searchFocused = true
                     }
-                    barButton("line.3.horizontal.decrease", "Sort and display") { options = true }
+                    barButton("line.3.horizontal.decrease", narrowing.isActive ? "Filter and sort, filters on" : "Filter and sort") { options = true }
+                        .overlay(alignment: .topTrailing) {
+                            if narrowing.isActive {
+                                Circle().fill(Eclipse.highlight).frame(width: 8, height: 8).offset(x: -5, y: 7).allowsHitTesting(false)
+                            }
+                        }
                     Menu {
                         Button { Task { await model.checkForUpdates(force: true) } } label: {
                             Label(model.checking ? "Checking for new chapters…" : "Check for new chapters", systemImage: "arrow.clockwise")
@@ -627,20 +699,20 @@ struct LibraryView: View {
                             categoryID = nil; filter = entry.0
                         }
                     }
-                    // Your own shelves come right after "All".
+                    ForEach(Array(tabs.dropFirst()), id: \.0) { entry in
+                        tabButton(entry.0.title, count: entry.1, selected: categoryID == nil && filter == entry.0) {
+                            categoryID = nil; filter = entry.0
+                        }
+                    }
                     ForEach(model.categories) { category in
                         tabButton(category.name, count: category.seriesIDs.filter { id in model.librarySeries.contains { $0.id == id } }.count,
                                   selected: categoryID == category.id) {
                             categoryID = category.id; filter = .all
                         }
                     }
-                    ForEach(Array(tabs.dropFirst()), id: \.0) { entry in
-                        tabButton(entry.0.title, count: entry.1, selected: categoryID == nil && filter == entry.0) {
-                            categoryID = nil; filter = entry.0
-                        }
-                    }
                 }.padding(.horizontal, 8)
             }
+            if narrowing.isActive { ActiveFilters(narrowing: $narrowing).transition(.opacity) }
             Rectangle().fill(Eclipse.hairline).frame(height: 0.5)
         }
         .background(.black.opacity(0.55))
@@ -711,9 +783,12 @@ struct LibraryView: View {
     }
 }
 
-/// Mihon's library sheet: sort order and how the grid looks.
+/// The library's one filter button: what to show, the sort order and how the grid looks.
 struct LibraryOptionsSheet: View {
+    var narrowing: Binding<LibraryNarrowing> = .constant(LibraryNarrowing())
+    var choices: [LibraryFilterChoice] = []
     @EnvironmentObject private var model: LibraryModel
+    @AppStorage("libraryShelves") private var shelvesOn = true
     @Environment(\.dismiss) private var dismiss
     @AppStorage("librarySort") private var sortRaw = LibrarySort.recent.rawValue
     @AppStorage("libraryDensity") private var density = LibraryDensity.comfortable.rawValue
@@ -725,6 +800,14 @@ struct LibraryOptionsSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                let status = choices.filter { LibraryNarrowing.statuses.contains($0.filter) }
+                let kinds = choices.filter { !LibraryNarrowing.statuses.contains($0.filter) }
+                if !kinds.isEmpty {
+                    Section("Type") { FilterChips(choices: kinds, narrowing: narrowing) }
+                }
+                if !status.isEmpty {
+                    Section("Status") { FilterChips(choices: status, narrowing: narrowing) }
+                }
                 Section("Sort") {
                     Picker("Sort", selection: $sortRaw) {
                         ForEach(LibrarySort.allCases) { Text($0.title).tag($0.rawValue) }
@@ -735,15 +818,22 @@ struct LibraryOptionsSheet: View {
                         ForEach(LibraryDensity.allCases) { Text($0.title).tag($0.rawValue) }
                     }.pickerStyle(.segmented)
                     Toggle("Titles on covers", isOn: $titlesOnCovers)
+                    Toggle("Rows for new chapters and categories", isOn: $shelvesOn)
                     Toggle("Continue reading bar", isOn: $showContinue)
                     Toggle("Manga quote on launch", isOn: $showQuote)
                     Toggle("Popular on MangaDex", isOn: $showDiscover)
                     Toggle("Because you read…", isOn: $showBecause)
                 }
             }
+            .eclipseToggles()
             .scrollContentBackground(.hidden).background(Eclipse.surface)
-            .navigationTitle("Library").navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Done") { dismiss() }.fontWeight(.semibold) }
+            .navigationTitle("Filter & sort").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                if narrowing.wrappedValue.isActive {
+                    ToolbarItem(placement: .topBarLeading) { Button("Clear") { narrowing.wrappedValue = LibraryNarrowing() } }
+                }
+                ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() }.fontWeight(.semibold) }
+            }
         }.preferredColorScheme(.dark)
     }
 }
@@ -1070,7 +1160,7 @@ private struct TextRecommendationStrip: View {
     }
 }
 
-/// One slim row to pick up where you left off.
+/// Pick up where you left off, on a blurred wash of the series' own cover.
 struct ContinueBar: View {
     @EnvironmentObject private var model: LibraryModel
     let chapter: Chapter
@@ -1079,14 +1169,17 @@ struct ContinueBar: View {
     var body: some View {
         let series = model.series(id: model.seriesID(for: chapter))
         let progress = model.state.progress[chapter.id]
-        HStack(spacing: 12) {
+        let cover = series.flatMap { model.cover(for: $0) }
+        HStack(spacing: 14) {
             Button(action: open) {
-                HStack(spacing: 12) {
-                    CoverView(url: series.flatMap { model.cover(for: $0) }, referer: chapter)
-                        .frame(width: 42, height: 60).clipShape(RoundedRectangle(cornerRadius: 6))
-                    VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 14) {
+                    CoverView(url: cover, referer: chapter)
+                        .frame(width: 56, height: 80).clipShape(RoundedRectangle(cornerRadius: 8))
+                        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5))
+                        .shadow(color: .black.opacity(0.5), radius: 8, y: 4)
+                    VStack(alignment: .leading, spacing: 4) {
                         Text("CONTINUE READING").font(.caption2.weight(.heavy)).tracking(1.2).foregroundStyle(Eclipse.highlight)
-                        Text(series?.title ?? chapter.title).font(.subheadline.weight(.bold)).lineLimit(1)
+                        Text(series?.title ?? chapter.title).font(.headline).lineLimit(1)
                         HStack(spacing: 6) {
                             if let series, series.kind == .book {
                                 // A book: how far through it you are, not a page count within one part.
@@ -1098,23 +1191,33 @@ struct ContinueBar: View {
                                 Text(ChapterText.split(chapter.title).name).lineLimit(1)
                                 if let progress { Text("· \(progress.page + 1)/\(progress.pageCount)").monospacedDigit() }
                             }
-                        }.font(.caption).foregroundStyle(.secondary)
+                        }.font(.caption).foregroundStyle(.white.opacity(0.75))
+                        if let progress, series?.kind != .book { ProgressLine(value: progress.fraction).padding(.top, 4) }
                     }
-                    Spacer(minLength: 4)
+                    Spacer(minLength: 0)
                 }.contentShape(Rectangle())
             }.buttonStyle(.plain)
             Button(action: resume) {
                 Image(systemName: "play.fill").font(.system(size: 15, weight: .bold)).foregroundStyle(.black)
-                    .frame(width: 42, height: 42).background(Color.white, in: Circle())
+                    .frame(width: 46, height: 46).background(Color.white, in: Circle())
             }
             .buttonStyle(PressableStyle())
             .accessibilityLabel("Resume").accessibilityIdentifier("continueReading")
         }
-        .padding(10)
-        .background(
-            LinearGradient(colors: [Eclipse.accent.opacity(0.35), Eclipse.surface], startPoint: .leading, endPoint: .trailing),
-            in: RoundedRectangle(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Eclipse.hairline))
+        .padding(12)
+        .background {
+            ZStack {
+                LinearGradient(colors: [Eclipse.accent.opacity(0.35), Eclipse.surface], startPoint: .leading, endPoint: .trailing)
+                if let cover {
+                    CoverView(url: cover, referer: chapter).scaleEffect(1.25).blur(radius: 28).opacity(0.75)
+                }
+                // Keeps the lettering readable whatever the cover's colours.
+                LinearGradient(colors: [.black.opacity(0.4), .black.opacity(0.66)], startPoint: .leading, endPoint: .trailing)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 20))
+            .allowsHitTesting(false).accessibilityHidden(true)
+        }
+        .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Eclipse.hairline).allowsHitTesting(false))
     }
 }
 
@@ -1127,6 +1230,8 @@ struct LibraryGrid: View {
     let zoom: Namespace.ID
     /// Width available to the grid; columns and card text scale with it.
     var width: CGFloat = 390
+    /// Called just before a cover opens its series.
+    var opening: () -> Void = {}
     /// Picking several covers for bulk actions (nil when not selecting).
     var selection: Binding<Set<String>>? = nil
     var startSelecting: ((String) -> Void)? = nil
@@ -1144,6 +1249,7 @@ struct LibraryGrid: View {
                     if let selection {
                         if selection.wrappedValue.contains(item.id) { selection.wrappedValue.remove(item.id) } else { selection.wrappedValue.insert(item.id) }
                     } else {
+                        opening()
                         openSeries = item
                     }
                 } label: {
@@ -1165,31 +1271,8 @@ struct LibraryGrid: View {
                     .buttonStyle(PressableStyle())
                     .accessibilityIdentifier(item.id == LibraryModel.berserkID ? "chapterBrowser" : "series-\(item.title)")
                     .contextMenu {
-                        if let chapter = model.resume(item) {
-                            Button { reader = chapter } label: { Label("Continue \(ChapterText.split(chapter.title).name)", systemImage: "book") }
-                        }
-                        Button { coverFor = item } label: { Label("Change cover…", systemImage: "photo") }
-                        if let startSelecting {
-                            Button { startSelecting(item.id) } label: { Label("Select", systemImage: "checkmark.circle") }
-                        }
-                        Picker("Reads as", selection: Binding(get: { model.styleOverride(item.id) },
-                                                              set: { model.setStyle($0, for: item.id) })) {
-                            ForEach(ReadingStyle.allCases, id: \.self) { Label($0.title, systemImage: $0.symbol).tag($0) }
-                        }
-                        if !model.categories.isEmpty {
-                            Menu {
-                                ForEach(model.categories) { category in
-                                    let member = model.isIn(category, item)
-                                    Button { model.set([item], in: category, !member) } label: {
-                                        Label(category.name, systemImage: member ? "checkmark" : "folder")
-                                    }
-                                }
-                            } label: { Label("Categories", systemImage: "folder") }
-                        }
-                        Button { model.setHidden(!model.isHidden(item), item) } label: {
-                            Label(model.isHidden(item) ? "Unhide" : "Hide", systemImage: model.isHidden(item) ? "eye" : "eye.slash")
-                        }
-                        Button(role: .destructive) { model.remove(item) } label: { Label("Remove from library", systemImage: "trash") }
+                        SeriesMenu(model: model, item: item, read: { reader = $0 }, changeCover: { coverFor = item },
+                                   select: startSelecting == nil ? nil : { startSelecting?(item.id) })
                     }
             }
         }
@@ -1372,7 +1455,7 @@ struct SettingsRow: View {
 
 private extension View {
     func settingsPage(_ title: String) -> some View {
-        navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+        eclipseToggles().navigationTitle(title).navigationBarTitleDisplayMode(.inline)
             .scrollContentBackground(.hidden).background(EclipseBackground())
     }
 }
@@ -1471,6 +1554,7 @@ struct LibrarySettingsPage: View {
     @AppStorage(Features.booksKey) private var booksOn = false
     @AppStorage(Features.novelsKey) private var novelsOn = false
     @AppStorage("libraryTitlesOnCovers") private var titlesOnCovers = true
+    @AppStorage("libraryShelves") private var shelvesOn = true
     @State private var alertMessage: String?
     var body: some View {
         Form {
@@ -1479,6 +1563,7 @@ struct LibrarySettingsPage: View {
                     ForEach(LibraryDensity.allCases) { Text($0.title).tag($0.rawValue) }
                 }.pickerStyle(.segmented)
                 Toggle("Titles on covers", isOn: $titlesOnCovers)
+                Toggle("Rows for new chapters and categories", isOn: $shelvesOn)
                 Toggle("Continue reading bar", isOn: $showContinue)
                 Toggle(isOn: $showQuote) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -1496,14 +1581,14 @@ struct LibrarySettingsPage: View {
                 Toggle(isOn: $novelsOn) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Light novels & web novels")
-                        Text("Read novels from Syosetu, Kakuyomu, Wuxiaworld and any novel site, set like a printed book, with on-device translation for raws. Adds a Light novels tab and novel sources in Browse.")
+                        Text("Read novels from Syosetu, Kakuyomu, Wuxiaworld and any novel site, set like a printed book, with on-device translation for raws. Adds a Light novels filter and novel sources in Browse.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 Toggle(isOn: $booksOn) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Books too")
-                        Text("Read normal books (EPUB, Kindle, FB2, TXT and more), set like a printed book. Adds a Books tab and free classics in Browse.")
+                        Text("Read normal books (EPUB, Kindle, FB2, TXT and more), set like a printed book. Adds a Books filter and free classics in Browse.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }
@@ -1515,7 +1600,7 @@ struct LibrarySettingsPage: View {
                     LabeledContent("Categories", value: model.categories.isEmpty ? "None" : "\(model.categories.count)")
                 }
             } footer: {
-                Text("Your own shelves, shown as tabs in the library. Long-press a cover, or choose Select… in the library menu, to file series.")
+                Text("Your own shelves, shown as rows and tabs in the library. Long-press a cover, or choose Select… in the library menu, to file series.")
             }
             Section {
                 Button {
@@ -1905,12 +1990,6 @@ struct ReaderPreferencesForm: View {
                     Text("A two-page spread shows as two pages, in reading order").font(.caption).foregroundStyle(.secondary)
                 }
             }
-            Toggle(isOn: Binding(get: { preferences.guided ?? false }, set: { preferences.guided = $0 })) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Guided view")
-                    Text("Tapping the page edge moves panel by panel, then turns the page").font(.caption).foregroundStyle(.secondary)
-                }
-            }
             Toggle(isOn: Binding(get: { preferences.trimMargins ?? true }, set: { preferences.trimMargins = $0 })) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Trim blank scan borders")
@@ -1979,19 +2058,15 @@ struct SeriesCard: View {
                                 Text(series.title).font(.system(size: 13.5 * k, weight: .bold)).lineLimit(2)
                                     .multilineTextAlignment(.leading)
                                     .shadow(color: .black, radius: 2)
-                                    .padding(.horizontal, 8 * k).padding(.bottom, (reading ? 11 : 8) * k)
+                                    .padding(.horizontal, 9 * k).padding(.bottom, (reading ? 17 : 9) * k)
                             }
                     }
                 }
                 .overlay(alignment: .bottom) {
                     if reading {
-                        GeometryReader { g in
-                            ZStack(alignment: .leading) {
-                                Rectangle().fill(Color.white.opacity(0.18))
-                                Rectangle().fill(Eclipse.accent)
-                                    .frame(width: max(4, g.size.width * Double(read) / Double(max(total, 1))))
-                            }
-                        }.frame(height: 3 * k)
+                        ProgressLine(value: Double(read) / Double(max(total, 1)), height: 3.5 * k)
+                            .shadow(color: .black.opacity(0.6), radius: 2)
+                            .padding(.horizontal, 9 * k).padding(.bottom, 8 * k)
                     }
                 }
                 .overlay(alignment: .topLeading) {
@@ -2006,7 +2081,8 @@ struct SeriesCard: View {
                                 .background(Eclipse.highlight).foregroundStyle(.black)
                         } else if unread > 0 && total > 0 {
                             Text("\(unread)").padding(.horizontal, 6 * k).padding(.vertical, 3 * k)
-                                .background(Color.white).foregroundStyle(.black)
+                                // Quiet, so the amber NEW badge is the one that stands out.
+                                .background(Color.black.opacity(0.72)).foregroundStyle(.white)
                                 .accessibilityLabel("\(unread) unread")
                         }
                     }
@@ -2055,8 +2131,10 @@ struct CoverView: View {
     var onFail: (() -> Void)? = nil
     /// When given, a missing or broken cover shows a designed title card instead of the empty mark.
     var title: String? = nil
+    /// How sharp to decode it (long side). Full-width artwork needs more than a grid cover.
+    var maxPixels = 720
     @State private var image: UIImage?
-    @MainActor private static let cache = NSCache<NSURL, UIImage>()
+    @MainActor private static let cache = NSCache<NSString, UIImage>()
     /// Covers that just failed are not retried for a few minutes, so scrolling back doesn't spin again.
     @MainActor private static var recentFailures: [URL: Date] = [:]
     /// A cover that hasn't arrived by then is treated as missing; slow sites can't spin forever.
@@ -2087,10 +2165,11 @@ struct CoverView: View {
             .task(id: url) {
             guard let url else { return }
             failed = false
-            if let hit = Self.cache.object(forKey: url as NSURL) { image = hit; return }
+            let key = "\(maxPixels)|\(url.absoluteString)" as NSString
+            if let hit = Self.cache.object(forKey: key) { image = hit; return }
             if let when = Self.recentFailures[url], Date().timeIntervalSince(when) < 300 { failed = true; return }
             let chapter = referer ?? Chapter(url: url, title: "", number: "")
-            let pipeline = model.pipeline, timeout = Self.timeout
+            let pipeline = model.pipeline, timeout = Self.timeout, maxPixels = self.maxPixels
             // nil means it timed out; .some(nil) means the site really failed.
             let fetched: Data?? = await withTaskGroup(of: Data??.self) { group in
                 group.addTask { .some(try? await pipeline.data(for: MangaPage(url: url, label: "Cover"), chapter: chapter)) }
@@ -2114,7 +2193,7 @@ struct CoverView: View {
                       let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, [
                         kCGImageSourceCreateThumbnailFromImageAlways: true,
                         kCGImageSourceCreateThumbnailWithTransform: true,
-                        kCGImageSourceThumbnailMaxPixelSize: 720] as CFDictionary) else { return nil }
+                        kCGImageSourceThumbnailMaxPixelSize: maxPixels] as CFDictionary) else { return nil }
                 // A webtoon strip used as a cover: keep its top, in cover proportions.
                 if cg.height > cg.width * 2, let top = cg.cropping(to: CGRect(x: 0, y: 0, width: cg.width, height: Int(Double(cg.width) / 0.7))) {
                     return CoverThumb(image: UIImage(cgImage: top))
@@ -2122,7 +2201,7 @@ struct CoverView: View {
                 return CoverThumb(image: UIImage(cgImage: cg))
             }.value
             guard !Task.isCancelled else { return }
-            if let thumb { Self.cache.setObject(thumb.image, forKey: url as NSURL); image = thumb.image }
+            if let thumb { Self.cache.setObject(thumb.image, forKey: key); image = thumb.image }
             else { Self.recentFailures[url] = Date(); failed = true; onFail?() }
         }
     }
@@ -2135,7 +2214,7 @@ private struct CoverThumb: @unchecked Sendable { let image: UIImage }
 struct TitleCover: View {
     let title: String
     var body: some View {
-        let hue = Double(UInt(bitPattern: title.unicodeScalars.reduce(5381) { ($0 &* 33) &+ Int($1.value) }) % 360) / 360
+        let hue = Eclipse.hue(for: title)
         ZStack(alignment: .bottomLeading) {
             LinearGradient(colors: [Color(hue: hue, saturation: 0.55, brightness: 0.42),
                                     Color(hue: (hue + 0.08).truncatingRemainder(dividingBy: 1), saturation: 0.6, brightness: 0.16)],
@@ -2207,6 +2286,14 @@ struct SeriesView: View {
     @State private var noteText = ""
     @State private var numbering = false
     @State private var firstNumber = ""
+    /// Chapter groups opened or closed by hand. nil: just the one you're reading.
+    @State private var openGroups: Set<Int>?
+    /// Colour from the cover; the whole page takes it on.
+    @State private var tint: Color = Eclipse.accent
+    /// Pale cover colours (cream, sand, pastel) need dark lettering on the button.
+    @State private var lightTint = false
+    @State private var width: CGFloat = 0
+    @State private var scroll = SeriesScroll()
     /// The chapter list has been fetched at least once since this page opened (or earlier this session).
     @State private var checked = false
     @FocusState private var searchFocused: Bool
@@ -2222,20 +2309,39 @@ struct SeriesView: View {
                     }
                 }()
             }
+            let wide = width >= 760
+            let artSpace = min(230, max(150, width * 0.46))
+            let current = model.resume(series)
+            // Long lists come in groups of 50; searching shows plain matches.
+            let grouped = query.isEmpty && series.kind != .book && list.count > ChapterGroups.smallest
+            let groups: [ChapterRun] = grouped ? chapterGroups(series, showing: list) : []
+            let opened: Set<Int> = openGroups ?? Set(groups.filter { run in run.chapters.contains { $0.id == current?.id } }.map(\.id))
+            ScrollViewReader { proxy in
             List {
                 Section {
-                    SeriesHeader(series: series, reader: $reader, website: $website, checking: series.isOnline && !checked, downloading: updating, downloadBook: {
+                    SeriesHeader(series: series, reader: $reader, website: $website, tint: $tint, lightTint: $lightTint,
+                                 wide: wide, artSpace: artSpace,
+                                 checking: series.isOnline && !checked, downloading: updating, downloadBook: {
                         if let url = series.bookDownloadURL { downloadBook(url) }
                     })
+                        .background {
+                            GeometryReader { area in
+                                Color.clear.onChange(of: area.frame(in: .named("series")).minY, initial: true) { _, y in scroll.moved(to: y) }
+                            }
+                        }
+                        .onAppear { scroll.shown() }
+                        .onDisappear { scroll.hidden() }
                         .listRowInsets(EdgeInsets()).listRowBackground(Color.clear).listRowSeparator(.hidden)
                     // A catalog book joins the Library when it downloads, so it doesn't get its own
                     // Add button here (saving it without the file is in the … menu).
-                    if (!builtIn || !series.isLibraryMember) && !series.isCatalogBookPreview {
-                        Button { model.addToLibrary(series) } label: {
-                            Label(series.isLibraryMember ? "In Library" : "Add to Library",
-                                  systemImage: series.isLibraryMember ? "checkmark.circle" : "plus.circle")
+                    if !series.isLibraryMember && !series.isCatalogBookPreview {
+                        Button { model.addToLibrary(series); message = "Added to your library." } label: {
+                            Label("Add to Library", systemImage: "plus").font(.headline).foregroundStyle(.black)
+                                .frame(maxWidth: .infinity).frame(height: 48)
+                                .background(Eclipse.highlight, in: RoundedRectangle(cornerRadius: 16))
                         }
-                        .disabled(series.isLibraryMember)
+                        .buttonStyle(PressableStyle())
+                        .listRowBackground(Color.clear).listRowSeparator(.hidden)
                     }
                     if let message {
                         Label(message, systemImage: "info.circle").font(.footnote).foregroundStyle(.secondary)
@@ -2251,6 +2357,7 @@ struct SeriesView: View {
                                 icon: { Image(systemName: "note.text").foregroundStyle(Eclipse.highlight) }
                         }
                         .accessibilityHint("Edit your note")
+                        .listRowBackground(Color.clear)
                     }
                 }
                 Section {
@@ -2262,6 +2369,7 @@ struct SeriesView: View {
                             Button { query = ""; searching = false } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
                                 .buttonStyle(.borderless).accessibilityLabel("Close search")
                         }
+                        .listRowBackground(Color.clear)
                     }
                     if series.chapters.isEmpty {
                         if series.isCatalogBookPreview {
@@ -2275,6 +2383,7 @@ struct SeriesView: View {
                                 ProgressView()
                                 Text(builtIn && !model.loading ? "No chapters yet. Pull to refresh." : "Loading chapters…").foregroundStyle(.secondary)
                             }
+                            .listRowBackground(Color.clear)
                         } else {
                             NoChaptersCard(series: series) { migrating = true }
                                 .listRowBackground(Color.clear)
@@ -2282,51 +2391,19 @@ struct SeriesView: View {
                     } else if list.isEmpty {
                         Text(query.isEmpty ? "No \(filter.title.lowercased()) chapters." : "No chapters match “\(query)”.")
                             .foregroundStyle(.secondary)
-                    }
-                    ForEach(newestFirst ? Array(list.reversed()) : list) { chapter in
-                        ChapterRow(chapter: chapter, builtIn: builtIn) { reader = chapter }
                             .listRowBackground(Color.clear)
-                            .swipeActions(edge: .trailing) {
-                                if model.state.progress[chapter.id]?.completed == true {
-                                    Button { model.state.progress[chapter.id] = nil; model.save() } label: { Label("Unread", systemImage: "eye.slash") }
-                                        .tint(.indigo)
-                                } else {
-                                    Button { model.record(chapter, page: 0, count: 1, completed: true) } label: { Label("Read", systemImage: "checkmark") }
-                                        .tint(Eclipse.accent)
-                                }
-                            }
-                            .swipeActions(edge: .leading) {
-                                if model.isDownloaded(chapter) {
-                                    Button(role: .destructive) { model.removeDownload(chapter) } label: { Label("Remove download", systemImage: "trash") }
-                                } else if model.canDownload(chapter) {
-                                    Button { model.download([chapter]) } label: { Label("Download", systemImage: "arrow.down.circle") }.tint(.teal)
-                                }
-                            }
-                            .contextMenu {
-                                Button { reader = chapter } label: { Label("Read", systemImage: "book") }
-                                if model.state.progress[chapter.id]?.completed == true {
-                                    Button { model.state.progress[chapter.id] = nil; model.save() } label: { Label("Mark as unread", systemImage: "eye.slash") }
-                                } else {
-                                    Button { model.record(chapter, page: 0, count: 1, completed: true) } label: { Label("Mark as read", systemImage: "checkmark.circle") }
-                                }
-                                if let i = series.chapters.firstIndex(of: chapter), i > 0 {
-                                    Button {
-                                        for earlier in series.chapters[..<i] where model.state.progress[earlier.id]?.completed != true {
-                                            model.record(earlier, page: 0, count: 1, completed: true)
-                                        }
-                                    } label: { Label("Mark earlier chapters as read", systemImage: "checkmark.circle.badge.questionmark") }
-                                }
-                                if model.canDownload(chapter) && !model.isDownloaded(chapter) {
-                                    Button { model.download([chapter]) } label: { Label("Download", systemImage: "arrow.down.circle") }
-                                }
-                            }
                     }
+                    chapterRows(list, groups: groups, opened: opened, in: series, builtIn: builtIn)
                 } header: {
                     HStack(spacing: 12) {
                         Text(series.kind == .book ? "Contents" : "\(series.chapters.count) chapter\(series.chapters.count == 1 ? "" : "s")")
                             .font(.headline).foregroundStyle(.primary).textCase(nil)
                         Spacer()
                         if !series.chapters.isEmpty {
+                        if let current, list.count > 12, list.contains(where: { $0.id == current.id }) {
+                            Button { jump(to: current, groups: groups, opened: opened, with: proxy) } label: { Image(systemName: "scope") }
+                                .accessibilityLabel("Go to \(ChapterText.split(current.title).name), where you left off")
+                        }
                         Button { searching.toggle(); searchFocused = searching; if !searching { query = "" } } label: {
                             Image(systemName: "magnifyingglass")
                         }.accessibilityLabel("Find a chapter")
@@ -2348,7 +2425,16 @@ struct SeriesView: View {
                 }
             }
             .listStyle(.plain)
-            .scrollContentBackground(.hidden).background(EclipseBackground())
+            .coordinateSpace(.named("series"))
+            .scrollContentBackground(.hidden)
+            .background {
+                SeriesBackdrop(cover: model.cover(for: series), referer: series.chapters.first, tint: tint, wide: wide,
+                               height: wide ? 520 : artSpace + 330, scroll: scroll)
+            }
+            .background {
+                GeometryReader { area in Color.clear.onChange(of: area.size.width, initial: true) { _, now in width = now } }
+            }
+            }
             .navigationTitle(series.title).navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(.hidden, for: .navigationBar)
             .refreshable { await update(series) }
@@ -2481,7 +2567,89 @@ struct SeriesView: View {
             ContentUnavailableView("Removed", systemImage: "books.vertical")
         }
     }
-    /// Neko-style merge: the same series on another site fills in the chapters this one lacks.
+    private struct ChapterRun: Identifiable {
+        let id: Int
+        let title: String
+        let chapters: [Chapter]
+    }
+    /// Groups are cut from the whole chapter list, so a filter thins them out without moving them.
+    private func chapterGroups(_ series: MangaSeries, showing list: [Chapter]) -> [ChapterRun] {
+        let visible = Set(list.map(\.id))
+        return ChapterGroups.ranges(count: series.chapters.count).compactMap { range in
+            let chapters = series.chapters[range].filter { visible.contains($0.id) }
+            guard !chapters.isEmpty, let first = series.chapters[safe: range.lowerBound], let last = series.chapters[safe: range.upperBound - 1] else { return nil }
+            return ChapterRun(id: range.lowerBound,
+                              title: ChapterGroups.title(first: ChapterText.split(first.title).name, last: ChapterText.split(last.title).name),
+                              chapters: chapters)
+        }
+    }
+    @ViewBuilder private func chapterRows(_ list: [Chapter], groups: [ChapterRun], opened: Set<Int>, in series: MangaSeries, builtIn: Bool) -> some View {
+        if groups.isEmpty {
+            ForEach(newestFirst ? Array(list.reversed()) : list) { chapter in row(chapter, in: series, builtIn: builtIn) }
+        } else {
+            ForEach(newestFirst ? Array(groups.reversed()) : groups) { group in
+                let open = opened.contains(group.id)
+                ChapterGroupRow(title: group.title, chapters: group.chapters, open: open) {
+                    withAnimation(.snappy) { openGroups = opened.symmetricDifference([group.id]) }
+                }
+                .listRowBackground(Color.clear)
+                if open {
+                    ForEach(newestFirst ? Array(group.chapters.reversed()) : group.chapters) { chapter in
+                        row(chapter, in: series, builtIn: builtIn)
+                    }
+                }
+            }
+        }
+    }
+    /// Opens the group holding the chapter you're on and scrolls to it.
+    private func jump(to chapter: Chapter, groups: [ChapterRun], opened: Set<Int>, with proxy: ScrollViewProxy) {
+        if let group = groups.first(where: { run in run.chapters.contains { $0.id == chapter.id } }) {
+            openGroups = opened.union([group.id])
+        }
+        Task {
+            // The group's rows have to be in the list before it can scroll to one.
+            try? await Task.sleep(for: .milliseconds(150))
+            withAnimation(.snappy) { proxy.scrollTo(chapter.id, anchor: .center) }
+        }
+    }
+    private func row(_ chapter: Chapter, in series: MangaSeries, builtIn: Bool) -> some View {
+        ChapterRow(chapter: chapter, builtIn: builtIn) { reader = chapter }
+            .listRowBackground(Color.clear)
+            .swipeActions(edge: .trailing) {
+                if model.state.progress[chapter.id]?.completed == true {
+                    Button { model.state.progress[chapter.id] = nil; model.save() } label: { Label("Unread", systemImage: "eye.slash") }
+                        .tint(.indigo)
+                } else {
+                    Button { model.record(chapter, page: 0, count: 1, completed: true) } label: { Label("Read", systemImage: "checkmark") }
+                        .tint(Eclipse.accent)
+                }
+            }
+            .swipeActions(edge: .leading) {
+                if model.isDownloaded(chapter) {
+                    Button(role: .destructive) { model.removeDownload(chapter) } label: { Label("Remove download", systemImage: "trash") }
+                } else if model.canDownload(chapter) {
+                    Button { model.download([chapter]) } label: { Label("Download", systemImage: "arrow.down.circle") }.tint(.teal)
+                }
+            }
+            .contextMenu {
+                Button { reader = chapter } label: { Label("Read", systemImage: "book") }
+                if model.state.progress[chapter.id]?.completed == true {
+                    Button { model.state.progress[chapter.id] = nil; model.save() } label: { Label("Mark as unread", systemImage: "eye.slash") }
+                } else {
+                    Button { model.record(chapter, page: 0, count: 1, completed: true) } label: { Label("Mark as read", systemImage: "checkmark.circle") }
+                }
+                if let i = series.chapters.firstIndex(of: chapter), i > 0 {
+                    Button {
+                        for earlier in series.chapters[..<i] where model.state.progress[earlier.id]?.completed != true {
+                            model.record(earlier, page: 0, count: 1, completed: true)
+                        }
+                    } label: { Label("Mark earlier chapters as read", systemImage: "checkmark.circle.badge.questionmark") }
+                }
+                if model.canDownload(chapter) && !model.isDownloaded(chapter) {
+                    Button { model.download([chapter]) } label: { Label("Download", systemImage: "arrow.down.circle") }
+                }
+            }
+    }
     private func downloadBook(_ url: URL) {
         guard !updating else { return }
         updating = true
@@ -2491,6 +2659,7 @@ struct SeriesView: View {
             catch { message = error.localizedDescription }
         }
     }
+    /// Neko-style merge: the same series on another site fills in the chapters this one lacks.
     private func fillMissing(_ series: MangaSeries) {
         updating = true
         message = "Looking for the missing chapters on other sites…"
@@ -2545,55 +2714,45 @@ struct NoChaptersCard: View {
     }
 }
 
-/// Cover over a blurred copy of itself, title and facts, then the main "Continue" action.
+/// Title and facts over the cover art (`SeriesBackdrop`), then the main "Continue" action. Wide
+/// screens set the cover beside the title instead.
 struct SeriesHeader: View {
     @EnvironmentObject private var model: LibraryModel
     let series: MangaSeries
     @Binding var reader: Chapter?
     @Binding var website: Bool
+    @Binding var tint: Color
+    @Binding var lightTint: Bool
+    var wide = false
+    /// Room left at the top for the art to show before the title.
+    var artSpace: CGFloat = 200
     /// The chapter list is still being fetched.
     var checking = false
     let downloading: Bool
     let downloadBook: () -> Void
-    /// Colour from the cover; the page glows with it.
-    @State private var tint: Color = Eclipse.accent
-    /// Pale cover colours (cream, sand, pastel) need dark lettering on the button.
-    @State private var lightTint = false
+    /// A phone on its side: wide but short.
+    @Environment(\.verticalSizeClass) private var heightClass
     var body: some View {
-        let builtIn = series.id == LibraryModel.berserkID
         let cover = model.cover(for: series)
-        let read = model.readCount(series)
+        let short = heightClass == .compact
         let style = model.style(for: series.id)
         let resume = model.resume(series)
         let started = resume.map { model.state.progress[$0.id] != nil } ?? false
         VStack(alignment: .leading, spacing: 18) {
-            HStack(alignment: .bottom, spacing: 16) {
-                // A fixed size: a long title must not squash the cover.
-                CoverView(url: cover, referer: series.chapters.first)
-                    .frame(width: 116, height: 166)
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
-                    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.white.opacity(0.08)))
-                    .shadow(color: .black.opacity(0.6), radius: 16, y: 8)
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(series.title).font(.title2.weight(.heavy)).lineLimit(4).minimumScaleFactor(0.8)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Label(builtIn ? "Built in" : series.kind == .book ? (series.author ?? "Book")
-                          : series.isOnline ? ([series.author, series.url.host?.replacingOccurrences(of: "www.", with: "")].compactMap { $0 }.joined(separator: " · "))
-                          : "On this device",
-                          systemImage: series.kind == .local ? "internaldrive" : series.kind == .book ? "person" : "globe")
-                        .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
-                    HStack(spacing: 6) {
-                        if series.isNovel { chip(series.kind == .book ? "Light novel" : "Novel", symbol: "text.book.closed") }
-                        else if series.kind == .book { chip("Book", symbol: "text.book.closed") }
-                        else { chip(style.title, symbol: style.symbol) }
-                        if model.downloadedCount(series) > 0 { chip("\(model.downloadedCount(series))", symbol: "arrow.down.circle.fill") }
-                    }
-                    Text(series.chapters.isEmpty ? (series.isCatalogBookPreview ? "Must download to read" : checking ? "Loading chapters…" : "No chapters to read")
-                         : series.kind == .book ? (read == 0 ? "Not started" : read >= series.chapters.count ? "Finished" : "\(Int(Double(read) / Double(series.chapters.count) * 100))% read")
-                         : "\(read) of \(series.chapters.count) read")
-                        .font(.footnote).foregroundStyle(.secondary)
+            if wide {
+                HStack(alignment: .bottom, spacing: 22) {
+                    // A fixed size: a long title must not squash the cover.
+                    CoverView(url: cover, referer: series.chapters.first)
+                        .frame(width: short ? 116 : 176, height: short ? 166 : 250)
+                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.white.opacity(0.12)))
+                        .shadow(color: .black.opacity(0.6), radius: 20, y: 10)
+                    facts(style: style)
+                    Spacer(minLength: 0)
                 }
-                Spacer(minLength: 0)
+                .padding(.top, short ? 4 : 24)
+            } else {
+                facts(style: style).padding(.top, artSpace)
             }
             if let summary = series.summary, !summary.isEmpty { SynopsisText(text: BookText.richText(summary)) }
             HStack(spacing: 10) {
@@ -2613,9 +2772,10 @@ struct SeriesHeader: View {
                     }
                     .padding(.horizontal, 18).frame(height: 54)
                     .foregroundStyle(lightTint ? Color.black : Color.white)
+                    // Deepens the colour behind the lettering (as an overlay it greyed the lettering too).
+                    .background(Color.black.opacity(lightTint ? 0 : 0.18), in: RoundedRectangle(cornerRadius: 16))
                     .background(LinearGradient(colors: [tint, tint.opacity(lightTint ? 0.85 : 0.7)], startPoint: .leading, endPoint: .trailing),
                                 in: RoundedRectangle(cornerRadius: 16))
-                    .overlay(RoundedRectangle(cornerRadius: 16).fill(.black.opacity(lightTint ? 0 : 0.18)))
                     .shadow(color: tint.opacity(0.45), radius: 14, y: 6)
                 }
                 .buttonStyle(PressableStyle()).disabled(series.isCatalogBookPreview ? downloading : resume == nil)
@@ -2661,20 +2821,6 @@ struct SeriesHeader: View {
             }
         }
         .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 14)
-        .background(alignment: .top) {
-            ZStack(alignment: .top) {
-                CoverView(url: cover, referer: series.chapters.first)
-                    .frame(height: 340)
-                    .blur(radius: 34).opacity(0.5)
-                RadialGradient(colors: [tint.opacity(0.45), .clear], center: .top, startRadius: 0, endRadius: 360)
-                    .frame(height: 420)
-            }
-            .overlay(LinearGradient(colors: [.black.opacity(0.15), .black.opacity(0.6), .black], startPoint: .top, endPoint: .bottom))
-            .padding(.top, -120)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-        }
-        .clipped()
         .task(id: cover) {
             guard let cover else { return }
             let page = MangaPage(url: cover, label: "Cover")
@@ -2684,15 +2830,49 @@ struct SeriesHeader: View {
             if let found { withAnimation(.easeOut(duration: 0.6)) { tint = found.color; lightTint = found.isLight } }
         }
     }
+    private func facts(style: ReadingStyle) -> some View {
+        let builtIn = series.id == LibraryModel.berserkID
+        let read = model.readCount(series)
+        let total = series.chapters.count
+        let origin = builtIn ? "Built in" : series.kind == .book ? (series.author ?? "Book")
+            : series.isOnline ? [series.author, series.url.host?.replacingOccurrences(of: "www.", with: "")].compactMap { $0 }.joined(separator: " · ")
+            : "On this device"
+        let status: String
+        if series.chapters.isEmpty {
+            status = series.isCatalogBookPreview ? "Must download to read" : checking ? "Loading chapters…" : "No chapters to read"
+        } else if series.kind == .book {
+            status = read == 0 ? "Not started" : read >= total ? "Finished" : "\(Int(Double(read) / Double(total) * 100))% read"
+        } else {
+            status = "\(read) of \(total) read"
+        }
+        return VStack(alignment: .leading, spacing: 9) {
+            Text(series.title).font(.system(size: 32, weight: .black)).lineLimit(3).minimumScaleFactor(0.65)
+                .fixedSize(horizontal: false, vertical: true)
+                .shadow(color: .black.opacity(0.7), radius: 10, y: 2)
+                .accessibilityAddTraits(.isHeader)
+            Label(origin, systemImage: series.kind == .local ? "internaldrive" : series.kind == .book ? "person" : "globe")
+                .font(.footnote.weight(.medium)).foregroundStyle(.white.opacity(0.78)).lineLimit(1)
+            HStack(spacing: 6) {
+                if series.isNovel { chip(series.kind == .book ? "Light novel" : "Novel", symbol: "text.book.closed") }
+                else if series.kind == .book { chip("Book", symbol: "text.book.closed") }
+                else { chip(style.title, symbol: style.symbol) }
+                if model.downloadedCount(series) > 0 { chip("\(model.downloadedCount(series))", symbol: "arrow.down.circle.fill") }
+                Text(status).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(.white.opacity(0.78)).padding(.leading, 4)
+            }
+            if read > 0, total > 0 {
+                ProgressLine(value: Double(read) / Double(total)).frame(maxWidth: 320).padding(.top, 2)
+            }
+        }
+    }
     private func chip(_ text: String, symbol: String) -> some View {
         Label(text, systemImage: symbol).font(.caption2.weight(.semibold)).lineLimit(1)
             .padding(.horizontal, 8).padding(.vertical, 4)
-            .background(Color.white.opacity(0.1), in: Capsule())
+            .background(Color.white.opacity(0.18), in: Capsule())
     }
     private func squareButton(_ symbol: String) -> some View {
         Image(systemName: symbol).font(.system(size: 18, weight: .semibold)).foregroundStyle(.white)
             .frame(width: 54, height: 54)
-            .background(Eclipse.surfaceHigh, in: RoundedRectangle(cornerRadius: 16))
+            .background(Color.white.opacity(0.13), in: RoundedRectangle(cornerRadius: 16))
             .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Eclipse.hairline))
     }
 }
@@ -2718,6 +2898,44 @@ struct SynopsisText: View {
         }
         .buttonStyle(.plain)
         .accessibilityHint(expanded ? "Shows less" : "Shows the full description")
+    }
+}
+
+/// A run of 50 chapters: tap to open or close it.
+struct ChapterGroupRow: View {
+    @EnvironmentObject private var model: LibraryModel
+    let title: String
+    let chapters: [Chapter]
+    let open: Bool
+    let toggle: () -> Void
+    var body: some View {
+        let read = chapters.filter { model.state.progress[$0.id]?.completed == true }.count
+        let new = chapters.filter { model.isNew($0) }.count
+        Button(action: toggle) {
+            HStack(spacing: 10) {
+                Image(systemName: "chevron.right").font(.caption.weight(.heavy)).foregroundStyle(.secondary)
+                    .rotationEffect(.degrees(open ? 90 : 0))
+                Text(title).font(.headline).lineLimit(1)
+                if new > 0 {
+                    Text("\(new) NEW").font(.caption2.weight(.heavy)).foregroundStyle(.black)
+                        .padding(.horizontal, 6).padding(.vertical, 2).background(Eclipse.highlight, in: Capsule())
+                }
+                Spacer(minLength: 4)
+                if read == chapters.count {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.secondary)
+                } else {
+                    Text("\(read)/\(chapters.count)").font(.footnote.weight(.semibold)).monospacedDigit().foregroundStyle(.secondary)
+                }
+            }
+            .padding(.horizontal, 14).frame(height: 48)
+            .background(Color.white.opacity(open ? 0.12 : 0.07), in: RoundedRectangle(cornerRadius: 14))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .listRowSeparator(.hidden)
+        .listRowInsets(EdgeInsets(top: 4, leading: 14, bottom: 4, trailing: 14))
+        .accessibilityLabel("\(title), \(read) of \(chapters.count) read")
+        .accessibilityHint(open ? "Closes this group" : "Shows these chapters")
     }
 }
 
@@ -2793,7 +3011,7 @@ struct DownloadButton: View {
                     }.accessibilityLabel("Download failed: \(reason). Double-tap to retry")
                 }
             } else if model.canDownload(chapter) {
-                Button { model.download([chapter]) } label: { Image(systemName: "arrow.down.circle") }
+                Button { model.download([chapter]) } label: { Image(systemName: "arrow.down.circle").foregroundStyle(.secondary) }
                     .accessibilityLabel("Download for offline reading")
             }
         }
@@ -2974,6 +3192,7 @@ struct AddMangaView: View {
                 WatchedFolderSection()
             }
             .scrollContentBackground(.hidden).background(EclipseBackground())
+            .eclipseToggles()
             .navigationTitle("Add manga").navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Cancel") { dismiss() } }
             .fileImporter(isPresented: $importing, allowedContentTypes: Self.types, allowsMultipleSelection: true) { result in

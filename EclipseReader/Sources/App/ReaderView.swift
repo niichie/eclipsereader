@@ -118,7 +118,7 @@ struct ReaderView: View {
                     if loading {
                         VStack(spacing: 14) {
                             EclipseMark(size: 44).symbolEffectPulse()
-                            Text("Opening \(chapter.title)…").font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                            Text("Opening \(ChapterText.split(chapter.title).name)…").font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                         }.padding(.horizontal, 32)
                     } else if let failure {
                         VStack(spacing: 16) {
@@ -287,7 +287,7 @@ struct ReaderView: View {
                             } footer: {
                                 Text("Dim artwork darkens the pages for this reading session. The warm filter tints them amber for night reading and stays on until you turn it down. Both apply inside the reader only.")
                             }
-                        }.navigationTitle("Reader settings").navigationBarTitleDisplayMode(.inline)
+                        }.eclipseToggles().navigationTitle("Reader settings").navigationBarTitleDisplayMode(.inline)
                             .toolbar { Button("Done") { settings = false } }
                     }.preferredColorScheme(.dark)
                 }
@@ -313,7 +313,7 @@ struct ReaderView: View {
                     if let toast {
                         Label(toast, systemImage: "checkmark.circle.fill")
                             .font(.subheadline.weight(.semibold)).padding(.horizontal, 16).padding(.vertical, 10)
-                            .background(.ultraThinMaterial, in: Capsule())
+                            .readerGlass(Capsule())
                             .padding(.top, 70)
                             .transition(.move(edge: .top).combined(with: .opacity))
                     }
@@ -353,17 +353,20 @@ struct ReaderView: View {
         library.series(id: library.seriesID(for: chapter))?.title
     }
     private var readerHeader: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 8) {
             Button { dismiss() } label: {
                 Image(systemName: "chevron.down").font(.headline).frame(width: 44, height: 44)
+                    .contentShape(Circle()).readerGlass(Circle())
             }.accessibilityLabel("Close reader")
             VStack(alignment: .leading, spacing: 1) {
                 if let seriesTitle {
-                    Text(seriesTitle).font(.caption.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1)
+                    Text(seriesTitle).font(.caption2.weight(.semibold)).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
                 }
-                Text(chapter.title).font(.subheadline.weight(.bold)).lineLimit(1)
+                Text(ChapterText.split(chapter.title).name).font(.subheadline.weight(.bold)).lineLimit(1)
             }
-            Spacer(minLength: 4)
+            .padding(.horizontal, 16).frame(height: 44).readerGlass(Capsule())
+            Spacer(minLength: 0)
+            HStack(spacing: 0) {
             Button {
                 translator.targetCode = library.preferences.translateTarget ?? "en"
                 if translator.active { translator.active = false; translator.clear() } else { translator.active = true; scanNonce += 1 }
@@ -461,11 +464,16 @@ struct ReaderView: View {
                 }
             } label: { Image(systemName: "ellipsis.circle").frame(width: 44, height: 44) }
                 .accessibilityLabel("Reader options")
+            }
+            .padding(.horizontal, 4).readerGlass(Capsule())
         }
         .font(.title3)
-        .padding(.horizontal, 6).padding(.vertical, 2)
-        .background(.ultraThinMaterial)
-        .overlay(alignment: .bottom) { Rectangle().fill(Eclipse.hairline).frame(height: 0.5) }
+        .padding(.horizontal, 12).padding(.vertical, 6)
+        // The page fades out behind the controls instead of being cut off by a bar.
+        .background(alignment: .top) {
+            LinearGradient(colors: [.black.opacity(0.5), .clear], startPoint: .top, endPoint: .bottom)
+                .padding(.bottom, -36).ignoresSafeArea(edges: .top).allowsHitTesting(false)
+        }
     }
     /// Page slider between previous/next chapter buttons; flipped for right-to-left manga so
     /// the slider moves the same way the pages do. Below it, quick settings.
@@ -500,7 +508,7 @@ struct ReaderView: View {
                     Text("\(pages.count)").monospacedDigit().font(.footnote).foregroundStyle(.secondary).frame(minWidth: 22)
                 }
                 .padding(.horizontal, 14).frame(height: 44)
-                .background(.thinMaterial, in: Capsule())
+                .background(Color.white.opacity(0.1), in: Capsule())
                 chapterButton("forward.end.fill", "Next chapter", enabled: next != nil) { if let next { open(next) } }
             }
             .environment(\.layoutDirection, rtl ? .rightToLeft : .leftToRight)
@@ -515,13 +523,7 @@ struct ReaderView: View {
                     }
                 } label: { quickLabel(effective.mode == .vertical ? "arrow.up.and.down.text.horizontal" : "book.pages", effective.mode == .vertical ? "Scroll" : (rtl ? "RTL" : "LTR")) }
                     .accessibilityLabel("Reading mode")
-                if effective.mode == .paged {
-                    Button {
-                        library.preferences.guided = !(library.preferences.guided ?? false)
-                        flash((library.preferences.guided ?? false) ? "Guided view: tap the edges to go panel by panel" : "Guided view off")
-                    } label: { quickLabel("square.grid.3x1.below.line.grid.1x2", "Panels", on: library.preferences.guided ?? false) }
-                        .accessibilityLabel("Guided view, panel by panel")
-                } else {
+                if effective.mode == .vertical {
                     Menu {
                         Picker("Speed", selection: $autoSpeed) {
                             ForEach(Self.speeds, id: \.1) { speed in Text(speed.0).tag(speed.1) }
@@ -559,16 +561,20 @@ struct ReaderView: View {
                     .accessibilityLabel("Reading settings")
             }
         }
-        .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 6)
-        .frame(maxWidth: 640)
+        .padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 8)
+        .readerGlass(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .frame(maxWidth: 620)
+        .padding(.horizontal, 10).padding(.bottom, 6)
         .frame(maxWidth: .infinity)
-        .background(.ultraThinMaterial)
-        .overlay(alignment: .top) { Rectangle().fill(Eclipse.hairline).frame(height: 0.5) }
+        .background(alignment: .bottom) {
+            LinearGradient(colors: [.clear, .black.opacity(0.5)], startPoint: .top, endPoint: .bottom)
+                .padding(.top, -36).ignoresSafeArea(edges: .bottom).allowsHitTesting(false)
+        }
     }
     private func chapterButton(_ symbol: String, _ label: String, enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: 15, weight: .semibold))
-                .frame(width: 44, height: 44).background(.thinMaterial, in: Circle())
+                .frame(width: 44, height: 44).background(Color.white.opacity(0.1), in: Circle())
         }
         .disabled(!enabled).opacity(enabled ? 1 : 0.35)
         .accessibilityLabel(label)
@@ -730,9 +736,6 @@ struct ReaderView: View {
     }
     private func move(_ delta: Int, groups: [PageGroup]) {
         guard !groups.isEmpty else { return }
-        // Guided view goes panel by panel, and turns the page after the last one.
-        if effective.mode == .paged && (effective.guided ?? false),
-           let reader = handle.controller as? ReaderContainerController, reader.stepPanel(forward: delta > 0) { return }
         if effective.mode == .vertical {
             if page + delta >= pages.count { end = true }
             else { page = max(0, page + delta) }

@@ -14,6 +14,12 @@ enum Eclipse {
     static let hairline = Color.white.opacity(0.08)
     /// UI tests wait for the app to go idle; endless decorative animations would stall them.
     static let uiTesting = ProcessInfo.processInfo.arguments.contains("--ui-testing")
+    /// Reading progress: violet into amber, like the corona.
+    static let glow = LinearGradient(colors: [accent, highlight], startPoint: .leading, endPoint: .trailing)
+    /// A steady colour for a name (0...1), for title covers and source icons.
+    static func hue(for name: String) -> Double {
+        Double(UInt(bitPattern: name.unicodeScalars.reduce(5381) { ($0 &* 33) &+ Int($1.value) }) % 360) / 360
+    }
     static let corona = AngularGradient(colors: [accent, highlight, accent.opacity(0.5), accent], center: .center)
 }
 
@@ -67,6 +73,35 @@ extension View {
     func eclipseCard(cornerRadius: CGFloat = 18) -> some View {
         background(Eclipse.surface, in: RoundedRectangle(cornerRadius: cornerRadius))
             .overlay(RoundedRectangle(cornerRadius: cornerRadius).strokeBorder(Eclipse.hairline))
+    }
+}
+
+extension View {
+    /// Dark glass for controls that float over a page. Plain material turns a muddy grey over white
+    /// paper; the black layer keeps white symbols readable on any artwork.
+    func readerGlass<S: InsettableShape>(_ shape: S) -> some View {
+        background(Color.black.opacity(0.68), in: shape)
+            .background(.ultraThinMaterial, in: shape)
+            .overlay(shape.strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5).allowsHitTesting(false))
+    }
+    /// Violet switches. The app's white tint would otherwise draw a white knob on a white track.
+    func eclipseToggles() -> some View { toggleStyle(SwitchToggleStyle(tint: Eclipse.accent)) }
+}
+
+/// A thin rounded progress line.
+struct ProgressLine: View {
+    /// 0...1
+    let value: Double
+    var height: CGFloat = 4
+    var body: some View {
+        GeometryReader { g in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.white.opacity(0.22))
+                Capsule().fill(Eclipse.glow).frame(width: max(height, g.size.width * CGFloat(min(1, max(0, value)))))
+            }
+        }
+        .frame(height: height)
+        .accessibilityHidden(true)
     }
 }
 

@@ -272,6 +272,7 @@ struct SourcesPage: View {
             }
         }
         .scrollContentBackground(.hidden).background(Eclipse.surface)
+        .eclipseToggles()
         .navigationTitle("Sources")
         .toolbar { EditButton() }
         .sheet(item: $editing) { site in SourceEditSheet(site: site).environmentObject(model) }
@@ -374,6 +375,7 @@ struct SourceEditSheet: View {
                 }
             }
             .scrollContentBackground(.hidden).background(Eclipse.surface)
+            .eclipseToggles()
             .navigationTitle(isNew ? "New source" : site.name).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

@@ -69,7 +69,7 @@ final class LibraryUITests: XCTestCase {
         app.launchArguments = ["--ui-testing", "--demo-library"] // Disables automatic network refresh, never changes source data.
         app.launch()
         defer { XCUIDevice.shared.orientation = .portrait }
-        XCTAssertTrue(app.buttons["chapterBrowser"].waitForExistence(timeout: 10))
+        XCTAssertTrue(reveal("chapterBrowser", in: app))
         // The phone tab bar sits along the bottom in both orientations.
         let settingsTab = tab("Settings", in: app)
         XCTAssertTrue(settingsTab.waitForExistence(timeout: 5))
@@ -90,14 +90,25 @@ final class LibraryUITests: XCTestCase {
         XCTAssertTrue(clearCache.waitForExistence(timeout: 5) && clearCache.isHittable)
         XCUIDevice.shared.orientation = .portrait
         tab("Library", in: app).tap()
-        XCTAssertTrue(app.buttons["chapterBrowser"].waitForExistence(timeout: 5))
+        XCTAssertTrue(reveal("chapterBrowser", in: app))
         // Opening the series covers the library with its page.
         app.buttons["chapterBrowser"].tap()
         let covered = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == false"), object: app.buttons["chapterBrowser"])
         XCTAssertEqual(XCTWaiter.wait(for: [covered], timeout: 5), .completed)
         app.terminate()
         app.launch()
-        XCTAssertTrue(app.buttons["chapterBrowser"].waitForExistence(timeout: 5))
+        XCTAssertTrue(reveal("chapterBrowser", in: app))
+    }
+    /// The cover grid sits below the home's rows and is built as you scroll to it.
+    @MainActor
+    private func reveal(_ id: String, in app: XCUIApplication) -> Bool {
+        let button = app.buttons[id]
+        if button.waitForExistence(timeout: 8), button.isHittable { return true }
+        for _ in 0..<5 {
+            app.swipeUp()
+            if button.waitForExistence(timeout: 1), button.isHittable { return true }
+        }
+        return button.exists
     }
     @MainActor
     private func tab(_ name: String, in app: XCUIApplication) -> XCUIElement {
