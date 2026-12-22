@@ -109,6 +109,58 @@ public enum AniListAPI {
         return (matched, items)
     }
 
+    /// A series' story, for sites that don't give one. By title, or by id when the series is linked.
+    public static let synopsisQuery = """
+    query ($search: String) { Page(perPage: 10) { media(search: $search, type: MANGA, sort: SEARCH_MATCH) {
+      title { english romaji native } synonyms format description(asHtml: false) } } }
+    """
+    public static let synopsisByIDQuery = """
+    query ($id: Int) { Page(perPage: 1) { media(id: $id, type: MANGA) {
+      title { english romaji native } synonyms format description(asHtml: false) } } }
+    """
+    /// "Dragon Ball (Official Colored)" → "Dragon Ball": an edition tells the same story.
+    public static func workTitle(_ title: String) -> String {
+        let bare = title.replacingOccurrences(of: #"\s*[\(\[][^\)\]]*[\)\]]"#, with: "", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return bare.isEmpty ? title : bare
+    }
+    /// The story of the series with exactly this title. A near match gives nothing: no story is better
+    /// than another series' story. `title` nil takes the answer as it is (asked by id).
+    public static func parseSynopsis(_ data: Data, title: String?, novel: Bool = false) throws -> String? {
+        let page = try dataObject(data)["Page"] as? [String: Any]
+        var list = page?["media"] as? [[String: Any]] ?? []
+        if let title {
+            list = list.filter { (($0["format"] as? String) == "NOVEL") == novel }
+            let wanted = [title, workTitle(title)]
+            let keys = Set(wanted.map(QuoteFeed.key))
+            func named(_ names: [String]) -> Bool { names.contains { keys.contains(QuoteFeed.key($0)) } }
+            func titles(_ item: [String: Any]) -> [String] {
+                guard let all = item["title"] as? [String: Any] else { return [] }
+                return all.values.compactMap { $0 as? String }
+            }
+            // Its own title first, then the other names readers know it by.
+            let own = list.filter { named(titles($0)) }
+            let known = list.filter { named($0["synonyms"] as? [String] ?? []) }
+            list = own + known
+        }
+        for item in list {
+            if let text = story(item["description"] as? String) { return text }
+        }
+        return nil
+    }
+    /// Plain text: no markup, no "(Source: …)" credit, and nothing AniList marks as a spoiler.
+    static func story(_ raw: String?) -> String? {
+        guard let raw else { return nil }
+        var text = raw
+        for (pattern, with) in [(#"(?s)~!.*?!~"#, ""), (#"(?i)<br\s*/?>"#, "\n"), (#"<[^>]+>"#, ""),
+                                (#"(?i)[\(\[]\s*(?:source|written by)[^\)\]]*[\)\]]"#, ""), (#"__|\*\*"#, ""),
+                                (#"[ \t]+"#, " "), (#" ?\n ?"#, "\n"), (#"\n{3,}"#, "\n\n")] {
+            text = text.replacingOccurrences(of: pattern, with: with, options: .regularExpression)
+        }
+        text = TextEntities.decode(text).trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.count >= 20 ? text : nil
+    }
+
     public static func body(_ query: String, variables: [String: any Sendable] = [:]) throws -> Data {
         try JSONSerialization.data(withJSONObject: ["query": query, "variables": variables])
     }

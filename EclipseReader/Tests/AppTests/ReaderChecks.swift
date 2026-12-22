@@ -525,6 +525,20 @@ final class ReaderChecks: XCTestCase {
     }
 
     /// Covers on the library home (Discover, Because you read) and search results load as pictures.
+    /// Series whose site gives no description get one from AniList.
+    func testMissingStoriesComeFromAniList() async throws {
+        let titles = ["Kagurabachi", "Dragon Ball (Official Colored)", "Yu Yu Hakusho", "Dorohedoro", "Hunter x Hunter", "Spy x Family",
+                      "D-Frag!", "Solo Leveling", "Sakamoto Days", "Mob Psycho 100", "Attack on Titan", "Berserk"]
+        var missing: [String] = []
+        for title in titles {
+            let series = MangaSeries(id: "story-check", url: URL(string: "https://example.invalid/story")!, title: title, kind: .web, chapters: [])
+            let text = try await AniList.story(of: series, linked: nil)
+            print("CHECK|story|\(title)|\(text?.prefix(90) ?? "none")")
+            if text == nil { missing.append(title) }
+            try await Task.sleep(for: .seconds(2))
+        }
+        XCTAssertEqual(missing, [])
+    }
     func testCoversLoad() async throws {
         let library = model()
         let items = try await Discover.mangaDex(limit: 4)

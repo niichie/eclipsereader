@@ -2414,11 +2414,13 @@ struct SeriesView: View {
             .task {
                 if let notice = model.notice, notice.seriesID == seriesID { message = notice.text; model.notice = nil }
                 if builtIn && series.chapters.isEmpty { await model.refresh() }
+                async let story: Void = model.fillStory(seriesID)
                 // Fresh chapter list the first time a website series is opened each session.
                 if series.isOnline && !builtIn && model.sessionRefreshed.insert(series.id).inserted {
                     try? await model.update(series)
                 }
                 checked = true
+                await story
             }
             .toolbar {
                 ToolbarItem(placement: .principal) { Text("") }
@@ -2727,7 +2729,9 @@ struct SeriesHeader: View {
             } else {
                 facts(style: style).padding(.top, artSpace)
             }
-            if let summary = series.summary, !summary.isEmpty { SynopsisText(text: BookText.richText(summary)) }
+            if let story = model.story(of: series) {
+                SynopsisText(text: story.fromAniList ? story.text : BookText.richText(story.text), credit: story.fromAniList ? "Description from AniList" : nil)
+            }
             HStack(spacing: 10) {
                 Button {
                     if series.isCatalogBookPreview { downloadBook() }
@@ -2853,6 +2857,8 @@ struct SeriesHeader: View {
 /// A series synopsis: three lines, tap to read it all.
 struct SynopsisText: View {
     let text: String
+    /// Where the text is from, when it isn't the series' own site. Shown once opened.
+    var credit: String? = nil
     @State private var expanded = false
     var body: some View {
         Button { withAnimation(.snappy) { expanded.toggle() } } label: {
@@ -2861,6 +2867,7 @@ struct SynopsisText: View {
                     .lineLimit(expanded ? nil : 3)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
+                if expanded, let credit { Text(credit).font(.caption).foregroundStyle(.secondary) }
                 HStack(spacing: 4) {
                     Text(expanded ? "Less" : "More")
                     Image(systemName: expanded ? "chevron.up" : "chevron.down")

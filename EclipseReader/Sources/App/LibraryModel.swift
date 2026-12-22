@@ -33,6 +33,8 @@ final class LibraryModel: ObservableObject {
     @Published var requestedSeriesID: String?
     /// Website series whose chapter list was refreshed since launch.
     var sessionRefreshed = Set<String>()
+    /// Series AniList was already asked about since launch.
+    private var askedForStory = Set<String>()
     private var downloadTask: Task<Void, Never>?
     let source: any MangaSource
     let pipeline: ImagePipeline
@@ -644,6 +646,26 @@ final class LibraryModel: ObservableObject {
     }
 
     /// Re-reads a web series' chapter list and adds new chapters, keeping progress.
+    /// The site's own description, else the one AniList has.
+    func story(of series: MangaSeries) -> (text: String, fromAniList: Bool)? {
+        if let own = series.summary, !own.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return (own, false) }
+        guard let text = state.aniListStories?[series.id] else { return nil }
+        return (text, true)
+    }
+    /// Many sites give no description, or none the app can read; AniList fills those in.
+    func fillStory(_ id: String) async {
+        #if DEBUG
+        if ReaderTestFixture.demo { return }
+        #endif
+        guard let series = series(id: id), !series.isPlainBook, story(of: series) == nil, askedForStory.insert(id).inserted else { return }
+        do {
+            guard let text = try await AniList.story(of: series, linked: state.aniListLinks?[id]) else { return }
+            var stories = state.aniListStories ?? [:]
+            stories[id] = text
+            state.aniListStories = stories
+            save()
+        } catch { askedForStory.remove(id) } // Offline or busy: ask again next time.
+    }
     func update(_ series: MangaSeries) async throws {
         if series.id == Self.berserkID { await refresh(); if let message = self.error { throw BookError.invalid(message) }; return }
         if series.kind == .novel {

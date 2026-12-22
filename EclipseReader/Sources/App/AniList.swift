@@ -75,6 +75,14 @@ enum AniList {
         try AniListAPI.parseSearch(try await post(AniListAPI.searchQuery, variables: ["search": title], auth: false))
     }
 
+    /// The story of a series, from its linked entry or an exact title match. nil when AniList has none.
+    static func story(of series: MangaSeries, linked: Int?) async throws -> String? {
+        if let linked, let text = try AniListAPI.parseSynopsis(
+            try await post(AniListAPI.synopsisByIDQuery, variables: ["id": linked], auth: false), title: nil) { return text }
+        let data = try await post(AniListAPI.synopsisQuery, variables: ["search": AniListAPI.workTitle(series.title)], auth: false)
+        return try AniListAPI.parseSynopsis(data, title: series.title, novel: series.isNovel)
+    }
+
     static func link(_ series: MangaSeries, to media: AniListMedia?, model: LibraryModel) {
         var links = model.state.aniListLinks ?? [:]
         links[series.id] = media?.id

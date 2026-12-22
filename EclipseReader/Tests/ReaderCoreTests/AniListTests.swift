@@ -70,4 +70,20 @@ final class SimilarAndMergeTests: XCTestCase {
         XCTAssertFalse(ChapterMerge.isFiller(ch("www.weebcentral.com", "1"), from: nil))
         XCTAssertTrue(ChapterMerge.isFiller(ch("www.weebcentral.com", "1"), from: "weebcentral.com"))
     }
+
+    func testStoryNeedsTheExactTitle() throws {
+        let data = Data(#"""
+        {"data":{"Page":{"media":[
+          {"title":{"english":"Dragon Ball Super","romaji":"Dragon Ball Chou"},"synonyms":[],"format":"MANGA","description":"A different series that must never be used here."},
+          {"title":{"english":"Dragon Ball","romaji":"DRAGON BALL"},"synonyms":["DB"],"format":"NOVEL","description":"The novel version of the story, not the manga."},
+          {"title":{"english":"Dragon Ball","romaji":"DRAGON BALL"},"synonyms":["DB"],"format":"MANGA","description":"Bulma meets a boy with a tail &amp; a staff.<br><br>\n<i>They set off.</i> ~!He wins!~ (Source: Viz)"},
+          {"title":{"english":null,"romaji":"Na Honjaman Level Up"},"synonyms":["Solo Leveling"],"format":"MANGA","description":"The weakest hunter gets a second chance."}
+        ]}}}
+        """#.utf8)
+        XCTAssertEqual(try AniListAPI.parseSynopsis(data, title: "Dragon Ball (Official Colored)"),
+                       "Bulma meets a boy with a tail & a staff.\n\nThey set off.")
+        XCTAssertEqual(try AniListAPI.parseSynopsis(data, title: "Solo Leveling"), "The weakest hunter gets a second chance.")
+        XCTAssertNil(try AniListAPI.parseSynopsis(data, title: "Dragon"))
+        XCTAssertEqual(try AniListAPI.parseSynopsis(data, title: "Dragon Ball", novel: true), "The novel version of the story, not the manga.")
+    }
 }

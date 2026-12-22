@@ -336,6 +336,8 @@ public struct LibraryState: Codable, Sendable {
     public var skipUpdates: Set<String>?
     /// Your own note on a series.
     public var seriesNotes: [String: String]?
+    /// Stories from AniList, for series whose own site doesn't give one (series id → text).
+    public var aniListStories: [String: String]?
     /// Series you numbered yourself (⋯ › Number chapters…): series id → number of its first chapter.
     /// New chapters from updates carry on from the last one.
     public var chapterNumbering: [String: Int]?
