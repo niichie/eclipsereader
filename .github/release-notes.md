@@ -2,7 +2,7 @@
 
 ## New in 1.2
 
-1.2.1 takes the extra New chapters row off the library's home. New chapters are in Updates and the New chapters tab.
+1.2.1 takes the extra New chapters row off the library's home (new chapters are in Updates and the New chapters tab), and shows every chapter in one plain list again instead of groups of 50.
 
 **Reading**
 - Fixed: lettering outside the panels was cut off by the automatic border trim. Anything drawn or written now stays, down to a single letter.
