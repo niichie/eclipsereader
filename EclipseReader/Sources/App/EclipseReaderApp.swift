@@ -44,7 +44,7 @@ struct EclipseReaderApp: App {
                     Task { do { _ = try await model.importFiles([url], copy: true) } catch { model.error = error.localizedDescription } }
                 }
                 .onChange(of: phase) { _, phase in
-                    if phase != .active { model.save() }
+                    if phase != .active { model.save(); StateWriter.flush() }
                     if phase == .background && model.state.notifyNew == true { ChapterAlerts.schedule() }
                     if phase == .background && appLock { locked = true; model.showHidden = false }
                     if phase == .active { AutoBackup.runIfDue(model) }

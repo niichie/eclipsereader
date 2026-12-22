@@ -3,12 +3,25 @@ import ImageIO
 
 @MainActor
 final class LibraryModel: ObservableObject {
-    @Published var state: LibraryState
+    @Published var state: LibraryState {
+        didSet {
+            counted.removeAll(keepingCapacity: true)
+            newIDs = nil
+            // Untouched arrays share their storage, so this costs nothing on a page turn.
+            if oldValue.series != state.series { owners = nil }
+        }
+    }
+    /// Counts per series, kept until the library changes. Every cover, tab and sort asks for them, and
+    /// going through every chapter each time made scrolling stutter.
+    private var counted: [String: SeriesProgress] = [:]
+    private var newIDs: Set<String>?
+    /// Which series each chapter belongs to (its place in `allSeries`).
+    private var owners: [String: Int]?
     @Published var loading = false
     @Published var error: String?
     @Published var persistenceError: String?
     /// Chapter ids saved for offline reading.
-    @Published var downloaded: Set<String> = []
+    @Published var downloaded: Set<String> = [] { didSet { counted.removeAll(keepingCapacity: true) } }
     /// Chapters queued or downloading, with progress 0...1 (or a failure message).
     @Published var downloads: [String: DownloadState] = [:]
     enum DownloadState: Equatable { case queued, running(Double), failed(String) }
@@ -38,7 +51,7 @@ final class LibraryModel: ObservableObject {
     private var downloadTask: Task<Void, Never>?
     let source: any MangaSource
     let pipeline: ImagePipeline
-    private let repository: StateRepository
+    private let writer: StateWriter
     private var refreshing = false
     init() {
         var root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -50,6 +63,7 @@ final class LibraryModel: ObservableObject {
         let repo = StateRepository(url: root.appendingPathComponent("library-v1.json"))
         var restored = LibraryState()
         var recoveryMessage: String?
+        StateWriter.flush()
         do { restored = try repo.load() }
         catch {
             let backup = root.appendingPathComponent("unreadable-\(UUID().uuidString).json")
@@ -143,7 +157,7 @@ final class LibraryModel: ObservableObject {
         #if DEBUG
         if ReaderTestFixture.demo { restored = ReaderTestFixture.demoState() }
         #endif
-        repository = repo
+        writer = StateWriter(repository: repo)
         _state = Published(initialValue: restored)
         _persistenceError = Published(initialValue: recoveryMessage)
         let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
@@ -176,7 +190,10 @@ final class LibraryModel: ObservableObject {
         get { state.preferences }
         set { state.preferences = newValue; save() }
     }
-    var lastChapter: Chapter? { (state.chapters + allSeries.flatMap(\.chapters)).first { $0.id == state.lastChapterID } }
+    var lastChapter: Chapter? {
+        guard let id = state.lastChapterID else { return nil }
+        return state.chapters.first { $0.id == id } ?? seriesHolding(id)?.chapters.first { $0.id == id }
+    }
     /// Everything the user added from links or Files, newest first.
     var allSeries: [MangaSeries] { state.series ?? [] }
 
@@ -244,12 +261,17 @@ final class LibraryModel: ObservableObject {
         state.hiddenRecommendationTitles = (state.hiddenRecommendationTitles ?? []).union([QuoteFeed.workKey(title)])
         save()
     }
-    func lastRead(_ series: MangaSeries) -> Date? {
-        series.chapters.compactMap { state.progress[$0.id]?.updated }.max()
+    /// Read, new and downloaded chapters, and where to carry on.
+    func progress(of series: MangaSeries) -> SeriesProgress {
+        if let hit = counted[series.id], hit.total == series.chapters.count { return hit }
+        let fresh: Set<String>
+        if let newIDs { fresh = newIDs } else { fresh = Set(state.newChapterIDs ?? []); newIDs = fresh }
+        let result = SeriesProgress(chapters: series.chapters, progress: state.progress, new: fresh, downloaded: downloaded)
+        counted[series.id] = result
+        return result
     }
-    func readCount(_ series: MangaSeries) -> Int {
-        series.chapters.filter { state.progress[$0.id]?.completed == true }.count
-    }
+    func lastRead(_ series: MangaSeries) -> Date? { progress(of: series).lastRead }
+    func readCount(_ series: MangaSeries) -> Int { progress(of: series).read }
 
     // MARK: Reading style (manga / manhwa / comic)
 
@@ -340,7 +362,17 @@ final class LibraryModel: ObservableObject {
         return LinkedSource.cover(in: html, base: url)
     }
     func series(containing chapter: Chapter) -> MangaSeries? {
-        allSeries.first { $0.chapters.contains { $0.id == chapter.id } }
+        seriesHolding(chapter.id)
+    }
+    private func seriesHolding(_ chapterID: String) -> MangaSeries? {
+        if owners == nil {
+            var map: [String: Int] = [:]
+            for (i, series) in allSeries.enumerated() {
+                for chapter in series.chapters where map[chapter.id] == nil { map[chapter.id] = i }
+            }
+            owners = map
+        }
+        return owners?[chapterID].flatMap { allSeries[safe: $0] }
     }
     /// Imported books, downloaded chapters and custom covers, all read from this device.
     nonisolated static let readLocal: @Sendable (URL) async throws -> Data = { url in
@@ -754,20 +786,14 @@ final class LibraryModel: ObservableObject {
         save()
     }
     /// Chapter to resume in a series: the last one opened, else the first unfinished.
-    func resume(_ series: MangaSeries) -> Chapter? {
-        let opened = series.chapters.compactMap { c in state.progress[c.id].map { (c, $0.updated) } }.max { $0.1 < $1.1 }?.0
-        if let opened, state.progress[opened.id]?.completed != true { return opened }
-        if let opened, let i = series.chapters.firstIndex(of: opened), i + 1 < series.chapters.count { return series.chapters[i + 1] }
-        return series.chapters.first { state.progress[$0.id]?.completed != true } ?? series.chapters.first
-    }
+    func resume(_ series: MangaSeries) -> Chapter? { progress(of: series).resume }
     // MARK: New chapters and automatic checks
 
-    func isNew(_ chapter: Chapter) -> Bool { state.newChapterIDs?.contains(chapter.id) == true }
-    func newCount(_ series: MangaSeries) -> Int {
-        guard let ids = state.newChapterIDs, !ids.isEmpty else { return 0 }
-        let set = Set(ids)
-        return series.chapters.filter { set.contains($0.id) }.count
+    func isNew(_ chapter: Chapter) -> Bool {
+        if newIDs == nil { newIDs = Set(state.newChapterIDs ?? []) }
+        return newIDs?.contains(chapter.id) == true
     }
+    func newCount(_ series: MangaSeries) -> Int { progress(of: series).new }
     var totalNew: Int { librarySeries.reduce(0) { $0 + newCount($1) } }
     /// New chapters found during the current update check, per series (for notifications).
     private var foundThisCheck: [String: (count: Int, latest: String?)] = [:]
@@ -830,6 +856,7 @@ final class LibraryModel: ObservableObject {
         let model = current ?? LibraryModel()
         guard model.state.notifyNew == true else { return }
         await model.checkForUpdates(force: true)
+        StateWriter.flush()
     }
     /// Turns new-chapter alerts on (asking iOS for permission) or off.
     func setNotifications(_ on: Bool) async -> Bool {
@@ -929,7 +956,9 @@ final class LibraryModel: ObservableObject {
                 guard downloads[chapter.id] != nil else { throw CancellationError() }
                 let name = try await OfflineStore.shared.write(chapter.id, index: i, data: data)
                 files.append(name)
-                downloads[chapter.id] = .running(Double(i + 1) / Double(pages.count))
+                // At most ten steps per chapter: each one redraws the screens that show downloads.
+                let step = max(1, pages.count / 10)
+                if (i + 1) % step == 0 || i + 1 == pages.count { downloads[chapter.id] = .running(Double(i + 1) / Double(pages.count)) }
             }
             try await OfflineStore.shared.finish(chapter.id, title: chapter.title, files: files, pages: pages)
             forgetPending(chapter.id)
@@ -942,7 +971,7 @@ final class LibraryModel: ObservableObject {
             }
         }
     }
-    func downloadedCount(_ series: MangaSeries) -> Int { series.chapters.filter { downloaded.contains($0.id) }.count }
+    func downloadedCount(_ series: MangaSeries) -> Int { progress(of: series).downloaded }
 
     /// Every chapter in the library with its series, for the Updates and History tabs.
     var chapterIndex: [String: (MangaSeries, Chapter)] {
@@ -1226,15 +1255,35 @@ final class LibraryModel: ObservableObject {
 
     /// Marks every chapter of these series read, in one save, keeping "Continue reading" where it was.
     func markAllRead(_ list: [MangaSeries]) {
-        let last = state.lastChapterID
-        for series in list {
-            for chapter in series.chapters where state.progress[chapter.id]?.completed != true {
-                state.record(chapter, page: 0, count: 1, completed: true)
-            }
-            let ids = Set(series.chapters.map(\.id))
-            state.newChapterIDs?.removeAll { ids.contains($0) }
+        for series in list { markRead(series.chapters, save: false) }
+        save()
+    }
+    /// Marks these chapters read in one go: one save, and one word to your tracker.
+    func markRead(_ chapters: [Chapter], save saving: Bool = true) {
+        var progress = state.progress
+        let unread = chapters.filter { progress[$0.id]?.completed != true }
+        for chapter in unread {
+            // Pages you were on stay as they were; only the tick is new.
+            let old = progress[chapter.id]
+            progress[chapter.id] = ChapterProgress(page: old?.page ?? 0, pageCount: old?.pageCount ?? 1, completed: true)
         }
-        state.lastChapterID = last
+        var next = state
+        next.progress = progress
+        if let fresh = next.newChapterIDs, !fresh.isEmpty {
+            let ids = Set(chapters.map(\.id))
+            next.newChapterIDs = fresh.filter { !ids.contains($0) }
+        }
+        state = next
+        if saving { save() }
+        if let last = unread.last { finishedChapter(last) }
+    }
+    /// Forgets all progress in a series, as if you never opened it.
+    func markUnread(_ series: MangaSeries) {
+        let ids = Set(series.chapters.map(\.id))
+        var next = state
+        next.progress = next.progress.filter { !ids.contains($0.key) }
+        if let last = next.lastChapterID, ids.contains(last) { next.lastChapterID = nil }
+        state = next
         save()
     }
 
@@ -1289,8 +1338,13 @@ final class LibraryModel: ObservableObject {
         save()
     }
     func save() {
-        do { try repository.save(state); persistenceError = nil }
-        catch { persistenceError = "Progress could not be saved: \(error.localizedDescription)" }
+        writer.save(state) { [weak self] problem in
+            Task { @MainActor in
+                let message = problem.map { "Progress could not be saved: \($0)" }
+                // Only when it changes: setting it redraws every screen.
+                if let self, self.persistenceError != message { self.persistenceError = message }
+            }
+        }
         updateBadge()
     }
     func previous(before chapter: Chapter) -> Chapter? {

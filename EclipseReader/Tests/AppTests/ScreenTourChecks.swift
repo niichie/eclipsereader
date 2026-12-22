@@ -100,6 +100,16 @@ final class ScreenTourChecks: XCTestCase {
         // An iPad-sized page, shown at half size.
         try await show("series wide", wait: 6, NavigationStack { SeriesView(seriesID: moon.id, reader: .constant(nil)) }
             .frame(width: 932, height: 1300).scaleEffect(0.5).frame(width: 466, height: 650))
+        // A finished series whose first chapter was opened again says so, and doesn't offer chapter 2.
+        let before = model.state
+        model.markAllRead([solo])
+        model.record(solo.chapters[0], page: 0, count: 10)
+        XCTAssertTrue(model.progress(of: solo).finished)
+        XCTAssertEqual(model.resume(solo)?.id, solo.chapters[0].id)
+        try await show("series finished", wait: 5, NavigationStack { SeriesView(seriesID: solo.id, reader: .constant(nil)) })
+        model.markUnread(solo)
+        XCTAssertEqual(model.readCount(solo), 0)
+        model.state = before
 
         // Reader: mid-chapter, then the last page (the NEXT pill must go away after a few seconds).
         try await show("reader manga", wait: 3, extra: [("clean", 4)], ReaderView(chapter: moon.chapters[20]))
@@ -132,5 +142,30 @@ final class ScreenTourChecks: XCTestCase {
         try await show("library options", LibraryOptionsSheet())
         try await show("bookmarks", BookmarksSheet { _ in })
         try await show("search", wait: 3, GlobalSearchSheet(query: "blade"))
+    }
+
+    /// A big library must stay cheap on the main thread: what a page turn and a redraw cost there.
+    func testBigLibraryStaysQuick() async throws {
+        let series = (1...150).map { n in
+            MangaSeries(id: "big-\(n)", url: URL(string: "https://example.invalid/big\(n)")!, title: "Series \(n)", kind: .web,
+                        chapters: (1...200).map { Chapter(url: URL(string: "https://example.invalid/big\(n)/\($0)")!, title: "Chapter \($0)", number: "\($0)") })
+        }
+        var state = model.state
+        state.series = series
+        for one in series.prefix(60) { for chapter in one.chapters.prefix(100) { state.record(chapter, page: 9, count: 10, completed: true) } }
+        model.state = state
+        let clock = ContinuousClock()
+        let encode = try clock.measure { _ = try JSONEncoder().encode(model.state) }
+        var page = 0
+        let turn = clock.measure { for _ in 0..<10 { page += 1; model.record(series[3].chapters[150], page: page, count: 40) } } / 10
+        _ = model.progress(of: series[0])
+        let old = clock.measure { for one in series { _ = one.chapters.compactMap { model.state.progress[$0.id]?.updated }.max() } }
+        let first = clock.measure { for one in series { _ = model.lastRead(one) } }
+        let again = clock.measure { for one in series { _ = model.lastRead(one) } }
+        let marking = clock.measure { model.markAllRead(Array(series.prefix(5))) }
+        print("CHECK|perf|encode \(encode)|page turn \(turn)|one count pass before \(old), first now \(first), again \(again)|mark 1000 chapters \(marking)")
+        XCTAssertLessThan(turn, encode / 2, "Saving must not hold up a page turn")
+        XCTAssertLessThan(again, .milliseconds(5))
+        StateWriter.flush()
     }
 }

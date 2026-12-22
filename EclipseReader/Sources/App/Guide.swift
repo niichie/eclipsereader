@@ -35,6 +35,7 @@ struct GuideView: View {
                 item("line.3.horizontal.decrease", "Sort and display", "The lines button at the top of the library sets the order, the cover size and what the home shows.")
                 item("sparkles", "Updates", "New chapters are checked every few hours when you open the app (pull down to check now). Turn on notifications in the Updates tab.")
                 item("arrow.down.circle", "Downloads", "Download chapters from a series' ⋯ menu or by swiping a chapter. Settings › Downloads has Wi-Fi only, download ahead while reading, and delete after reading.")
+                item("checkmark.circle", "Mark as read", "The tick on a series page marks every chapter read. It is also in the menu when you long-press a cover. To start over, use ⋯ › Mark all as unread.")
                 item("eye.slash", "Hidden series", "Long-press a cover › Hide. Hidden series show again only after Face ID.")
                 item("folder.badge.gearshape", "Your own collection", "Add manga › Watch a folder: each folder inside is a series and its files are chapters. New chapters you drop in are added when you open the app or pull down to check.")
                 item("square.and.arrow.down.on.square", "Coming from Mihon or Tachimanga", "Settings › Backup & restore › Import from Mihon, Tachiyomi or Tachimanga brings over your library, read chapters, categories and tracker links from a .tachibk backup.")

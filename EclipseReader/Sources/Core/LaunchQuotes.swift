@@ -140,7 +140,15 @@ public enum QuoteFeed {
     }
 
     /// How a series is recognised across sources ("Shingeki no Kyojin Season 3" and "shingeki no kyojin" match).
-    public static func workKey(_ work: String) -> String { key(cleanWork(work)) }
+    /// Remembered per title: the library compares every title on each redraw.
+    public static func workKey(_ work: String) -> String {
+        if let hit = keys.object(forKey: work as NSString) { return hit as String }
+        let result = key(cleanWork(work))
+        keys.setObject(result as NSString, forKey: work as NSString)
+        return result
+    }
+    /// NSCache is safe to use from any thread.
+    nonisolated(unsafe) private static let keys = NSCache<NSString, NSString>()
     static func key(_ text: String) -> String {
         text.lowercased().replacingOccurrences(of: "×", with: "x").filter { $0.isLetter || $0.isNumber }
     }

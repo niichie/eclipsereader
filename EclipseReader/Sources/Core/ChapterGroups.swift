@@ -20,16 +20,22 @@ public enum ChapterGroups {
         return result
     }
 
-    /// "Chapters 1 – 50" when both names carry a number, otherwise the two names.
+    /// "Chapters 1 – 50" when both names start with a word and a number, in the site's own word
+    /// ("Days 1 – 50"); otherwise the two names.
     public static func title(first: String, last: String) -> String {
-        if let a = number(first), let b = number(last) { return a == b ? "Chapter \(a)" : "Chapters \(a) – \(b)" }
-        return first == last ? first : "\(first) – \(last)"
+        guard let a = parts(first), let b = parts(last) else { return first == last ? first : "\(first) – \(last)" }
+        let usual = ["chapter", "episode", "ch", "ch.", "ep", "ep.", ""]
+        let word: String
+        if usual.contains(a.word.lowercased()), usual.contains(b.word.lowercased()) { word = a.number == b.number ? "Chapter" : "Chapters" }
+        else if a.word.lowercased() == b.word.lowercased() { word = a.word }
+        else { return "\(first) – \(last)" }
+        return a.number == b.number ? "\(word) \(a.number)" : "\(word) \(a.number) – \(b.number)"
     }
-    /// The number right after "Chapter", "Episode", "Ch." and the like at the start of a name.
-    static func number(_ name: String) -> String? {
-        guard let match = name.range(of: #"^(?:chapter|episode|ch\.?|ep\.?)\s*\d+(?:\.\d+)?"#, options: [.regularExpression, .caseInsensitive])
-        else { return nil }
-        let digits = name[match].drop { !$0.isNumber }
-        return digits.isEmpty ? nil : String(digits)
+    /// "Days 12: Title" → ("Days", "12").
+    static func parts(_ name: String) -> (word: String, number: String)? {
+        guard let match = name.range(of: #"^[\p{L}.]*\s*\d+(?:\.\d+)?"#, options: .regularExpression) else { return nil }
+        let head = name[match]
+        guard let digit = head.firstIndex(where: \.isNumber) else { return nil }
+        return (head[..<digit].trimmingCharacters(in: .whitespaces), String(head[digit...]))
     }
 }
