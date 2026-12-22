@@ -92,9 +92,9 @@ final class ScreenTourChecks: XCTestCase {
         model.addCategory("Weekend reads")
         if let shelf = model.categories.last { model.set(Array(model.librarySeries.prefix(5)), in: shelf, true) }
         try await show("library", wait: 9, RootView())
-        // Without the launch card, so the home's rows are on screen.
+        // Without the launch card, so the grid is right at the top.
         UserDefaults.standard.set(false, forKey: "libraryShowQuote")
-        try await show("library rows", wait: 5, RootView())
+        try await show("library plain", wait: 5, RootView())
         try await show("series manga", wait: 6, NavigationStack { SeriesView(seriesID: moon.id, reader: .constant(nil)) })
         try await show("series manhwa", wait: 6, NavigationStack { SeriesView(seriesID: solo.id, reader: .constant(nil)) })
         // An iPad-sized page, shown at half size.

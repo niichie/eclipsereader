@@ -2,6 +2,8 @@
 
 ## New in 1.2
 
+1.2.1 takes the extra New chapters row off the library's home. New chapters are in Updates and the New chapters tab.
+
 **Reading**
 - Fixed: lettering outside the panels was cut off by the automatic border trim. Anything drawn or written now stays, down to a single letter.
 - New reader controls: floating dark glass instead of grey bars across the page.
@@ -14,7 +16,6 @@
 - Long chapter lists fold into groups of 50, with a button that jumps to where you left off.
 
 **Library**
-- Rows for new chapters and for each of your own categories on the All tab (switch them off with the lines button).
 - A bigger Continue reading card, clearer badges and progress bars, and colours for sources without an icon.
 - Faster: saving happens in the background, and the library no longer recounts every chapter while you scroll.
 

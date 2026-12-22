@@ -25,7 +25,7 @@ gh api repos/niichie/eclipsereader/actions/jobs/<JOB_ID>/logs | grep -E "CHECK\|
 Artifacts can't always be downloaded from sandboxes, so read job logs instead.
 
 Current state:
-- Version 1.2.0 is the current release. Releases: bump `MARKETING_VERSION` in `project.json`, update `.github/release-notes.md` and the README's “New in”, then push a `v*` tag on a green commit.
+- Version 1.2.1 is the current release. Releases: bump `MARKETING_VERSION` in `project.json`, update `.github/release-notes.md` and the README's “New in”, then push a `v*` tag on a green commit.
 - The full device suite passes: `ReaderChecks` (9) and `NovelAndSourceChecks` (6).
 - The novel probes pass.
 
@@ -90,7 +90,7 @@ More detail on the bigger types:
 | `BrowseView.swift` | Browse sections from sources, the in-app `MangaBrowserView` (Add, Read here, downloads into the library), `AddPreviewSheet` (manga or novel) |
 | `SearchViews.swift` | `GlobalSearchModel.sources(saved:novels:)`, `GlobalSearchSheet(query:novels:nativeQuery:)`, `SimilarSheet`, `MigrateSheet` |
 | `LibraryViews.swift` | Root tabs, library grid and tabs (`LibraryFilter`), `SeriesView`, all Settings pages, `BookmarksSheet`, categories |
-| `LibraryShelves.swift` | Home rows (`LibraryShelf`), a cover's long-press menu (`SeriesMenu`), the series page's soft backdrop (`SeriesBackdrop`) |
+| `LibraryShelves.swift` | A cover's long-press menu (`SeriesMenu`), the series page's soft backdrop (`SeriesBackdrop`) |
 | `Quotes.swift` | `SpotlightStore` (quote and pick queue), `SpotlightCard`, `HomeSetupSheet` (first-launch setup) |
 | `Guide.swift` | Plain-language guide (Settings › Guide, the end of setup, and reader settings) |
 | `LocalBooks.swift` | Files import: CBZ/ZIP, CBR (stored RAR via `importRar`), PDF, images, folders |

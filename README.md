@@ -33,7 +33,7 @@ Everything else that changed is on the [releases page](https://github.com/niichi
 
 ### Library
 - Mihon-style home that scales with the screen: a cover grid in three sizes, unread / **NEW** / downloaded badges and progress bars.
-- **Rows on the home:** new chapters, then each of your own **categories**, above the full cover grid. Categories are tabs too.
+- Your own **categories**, each with its own tab.
 - **Tabs with counts** for each type you have (manga, manhwa, manhua, webtoons, comics), plus new chapters, favourites, series you're reading, downloads and what's on your device (light novels and books when you turn those on). The kinds you chose in the setup come first.
 - **Series pages** with the whole cover, tinted by its colours. Mark a whole series read (or unread) in one tap. Long chapter lists fold into groups of 50, with a button to jump to where you left off.
 - **Select several series** to mark read, download, file into a category, hide or remove in one go.
@@ -99,7 +99,7 @@ Off unless you turn it on in the setup or Settings › Library (adding a book fi
 1. Download `EclipseReader-unsigned.ipa` from the newest **[release](https://github.com/niichie/eclipsereader/releases)**,
    or from the newest green **[Actions](https://github.com/niichie/eclipsereader/actions)** run (artifact `EclipseReader-<version>-<build>`).
 2. Install it with AltStore, SideStore, Sideloadly, Signulous or your usual signing tool.
-3. Settings › About shows the version, build number and commit (for example `1.2.0 (210 · a56fa3b)`), so you can tell which build you're running.
+3. Settings › About shows the version, build number and commit (for example `1.2.1 (210 · a56fa3b)`), so you can tell which build you're running.
 
 Pushing a tag like `v1.0` builds the IPA and publishes it as a release.
 

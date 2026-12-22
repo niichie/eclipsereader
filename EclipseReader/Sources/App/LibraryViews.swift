@@ -270,9 +270,6 @@ struct LibraryView: View {
     @State private var searching = false
     /// The tab showing (`categoryID` for your own shelves).
     @State private var filter: LibraryFilter = .all
-    @AppStorage("libraryShelves") private var shelvesOn = true
-    /// The shelf cover a series was opened from, so its page grows out of that cover.
-    @State private var openedFrom: (series: String, source: String)?
     @AppStorage("librarySort") private var sortRaw = LibrarySort.recent.rawValue
     @AppStorage("libraryShowContinue") private var showContinue = true
     @AppStorage("libraryShowQuote") private var showQuote = true
@@ -368,26 +365,8 @@ struct LibraryView: View {
             return item == .all || count > 0 || item == filter ? (item, count) : nil
         }
     }
-    /// The All tab: the launch card, shelves and recommendations live here.
+    /// The All tab: the launch card and recommendations live here.
     private var atHome: Bool { query.isEmpty && filter == .all && categoryID == nil }
-    private struct Shelf: Identifiable {
-        let id: String
-        let title: String
-        let series: [MangaSeries]
-        /// nil: the New chapters shelf.
-        let category: String?
-    }
-    /// The home's rows: new chapters, then each category with something in it.
-    private var shelves: [Shelf] {
-        let list = shown
-        let new = Shelf(id: "new", title: "New chapters", series: sorted(list.filter { model.newCount($0) > 0 }), category: nil)
-        let own = model.categories.map { category in
-            let members = Set(category.seriesIDs)
-            return Shelf(id: "category-" + category.id, title: category.name, series: sorted(list.filter { members.contains($0.id) }), category: category.id)
-        }
-        return ([new] + own).filter { !$0.series.isEmpty }
-    }
-
     /// The chapter to offer: the one you're in, the next one once it's finished, or another series
     /// you're in the middle of when this one is done.
     private var continueChapter: Chapter? {
@@ -431,27 +410,8 @@ struct LibraryView: View {
                             ContinueBar(chapter: chapter, resume: { reader = chapter },
                                         open: { openSeries = model.series(id: model.seriesID(for: chapter)) })
                         }
-                        if atHome, shelvesOn, !selecting {
-                            let rows = shelves
-                            ForEach(rows) { shelf in
-                                LibraryShelf(model: model, id: shelf.id, title: shelf.title, series: shelf.series, width: contentWidth, zoom: zoom,
-                                             reader: $reader,
-                                             open: { series in
-                                                 openedFrom = (series.id, LibraryShelf.zoomID(shelf: shelf.id, series: series.id))
-                                                 openSeries = series
-                                             },
-                                             showAll: {
-                                                 withAnimation(.snappy) {
-                                                     if let category = shelf.category { categoryID = category } else { filter = .new }
-                                                 }
-                                             },
-                                             startSelecting: { id in withAnimation(.snappy) { selecting = true; selection = [id] } })
-                            }
-                            if !rows.isEmpty { Text("Everything").font(.title3.weight(.bold)).padding(.top, 4) }
-                        }
                         let visible = self.visible
                         LibraryGrid(series: visible, reader: $reader, openSeries: $openSeries, zoom: zoom, width: contentWidth,
-                                    opening: { openedFrom = nil },
                                     selection: selecting ? $selection : nil, startSelecting: { id in
                                         withAnimation(.snappy) { selecting = true; selection = [id] }
                                     })
@@ -578,7 +538,7 @@ struct LibraryView: View {
                 HomeSetupSheet().presentationDetents([.medium, .large])
             }
             .navigationDestination(item: $openSeries) { series in
-                SeriesView(seriesID: series.id, reader: $reader).zoomDestination(openedFrom?.series == series.id ? openedFrom?.source ?? series.id : series.id, in: zoom)
+                SeriesView(seriesID: series.id, reader: $reader).zoomDestination(series.id, in: zoom)
             }
             .task {
                 if model.state.showsBerserk == true && model.state.chapters.isEmpty && !ProcessInfo.processInfo.arguments.contains("--ui-testing") { await model.refresh() }
@@ -781,7 +741,6 @@ struct LibraryView: View {
 /// Mihon's library sheet: sort order and how the grid looks.
 struct LibraryOptionsSheet: View {
     @EnvironmentObject private var model: LibraryModel
-    @AppStorage("libraryShelves") private var shelvesOn = true
     @Environment(\.dismiss) private var dismiss
     @AppStorage("librarySort") private var sortRaw = LibrarySort.recent.rawValue
     @AppStorage("libraryDensity") private var density = LibraryDensity.comfortable.rawValue
@@ -803,7 +762,6 @@ struct LibraryOptionsSheet: View {
                         ForEach(LibraryDensity.allCases) { Text($0.title).tag($0.rawValue) }
                     }.pickerStyle(.segmented)
                     Toggle("Titles on covers", isOn: $titlesOnCovers)
-                    Toggle("Rows for new chapters and categories", isOn: $shelvesOn)
                     Toggle("Continue reading bar", isOn: $showContinue)
                     Toggle("Manga quote on launch", isOn: $showQuote)
                     Toggle("Popular on MangaDex", isOn: $showDiscover)
@@ -1210,8 +1168,6 @@ struct LibraryGrid: View {
     let zoom: Namespace.ID
     /// Width available to the grid; columns and card text scale with it.
     var width: CGFloat = 390
-    /// Called just before a cover opens its series.
-    var opening: () -> Void = {}
     /// Picking several covers for bulk actions (nil when not selecting).
     var selection: Binding<Set<String>>? = nil
     var startSelecting: ((String) -> Void)? = nil
@@ -1229,7 +1185,6 @@ struct LibraryGrid: View {
                     if let selection {
                         if selection.wrappedValue.contains(item.id) { selection.wrappedValue.remove(item.id) } else { selection.wrappedValue.insert(item.id) }
                     } else {
-                        opening()
                         openSeries = item
                     }
                 } label: {
@@ -1534,7 +1489,6 @@ struct LibrarySettingsPage: View {
     @AppStorage(Features.booksKey) private var booksOn = false
     @AppStorage(Features.novelsKey) private var novelsOn = false
     @AppStorage("libraryTitlesOnCovers") private var titlesOnCovers = true
-    @AppStorage("libraryShelves") private var shelvesOn = true
     @State private var alertMessage: String?
     var body: some View {
         Form {
@@ -1543,7 +1497,6 @@ struct LibrarySettingsPage: View {
                     ForEach(LibraryDensity.allCases) { Text($0.title).tag($0.rawValue) }
                 }.pickerStyle(.segmented)
                 Toggle("Titles on covers", isOn: $titlesOnCovers)
-                Toggle("Rows for new chapters and categories", isOn: $shelvesOn)
                 Toggle("Continue reading bar", isOn: $showContinue)
                 Toggle(isOn: $showQuote) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -1580,7 +1533,7 @@ struct LibrarySettingsPage: View {
                     LabeledContent("Categories", value: model.categories.isEmpty ? "None" : "\(model.categories.count)")
                 }
             } footer: {
-                Text("Your own shelves, shown as rows and tabs in the library. Long-press a cover, or choose Select… in the library menu, to file series.")
+                Text("Your own shelves, shown as tabs in the library. Long-press a cover, or choose Select… in the library menu, to file series.")
             }
             Section {
                 Button {
