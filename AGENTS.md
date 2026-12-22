@@ -89,7 +89,7 @@ More detail on the bigger types:
 | `BrowseView.swift` | Browse sections from sources, the in-app `MangaBrowserView` (Add, Read here, downloads into the library), `AddPreviewSheet` (manga or novel) |
 | `SearchViews.swift` | `GlobalSearchModel.sources(saved:novels:)`, `GlobalSearchSheet(query:novels:nativeQuery:)`, `SimilarSheet`, `MigrateSheet` |
 | `LibraryViews.swift` | Root tabs, library grid and tabs (`LibraryFilter`), `SeriesView`, all Settings pages, `BookmarksSheet`, categories |
-| `LibraryShelves.swift` | Home rows (`LibraryShelf`), the filter model and chips (`LibraryNarrowing`), a cover's long-press menu (`SeriesMenu`), the series page's art (`SeriesBackdrop`) |
+| `LibraryShelves.swift` | Home rows (`LibraryShelf`), a cover's long-press menu (`SeriesMenu`), the series page's art (`SeriesBackdrop`) |
 | `Quotes.swift` | `SpotlightStore` (quote and pick queue), `SpotlightCard`, `HomeSetupSheet` (first-launch setup) |
 | `Guide.swift` | Plain-language guide (Settings › Guide, the end of setup, and reader settings) |
 | `LocalBooks.swift` | Files import: CBZ/ZIP, CBR (stored RAR via `importRar`), PDF, images, folders |

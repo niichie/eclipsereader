@@ -218,7 +218,7 @@ struct PhoneTabBar: View {
 enum LibraryFilter: String, CaseIterable, Identifiable {
     case all, favorites, new, reading, downloaded, manga, manhwa, manhua, webtoon, comic, novels, books, files
     var id: String { rawValue }
-    /// The kind of content a filter shows (the setup's choices put these first).
+    /// The kind of content a tab shows (the setup's choices put these tabs first).
     var category: SourceCategory? {
         switch self {
         case .manga: .manga
@@ -268,10 +268,8 @@ struct LibraryView: View {
     @State private var openSeries: MangaSeries?
     @State private var query = ""
     @State private var searching = false
-    /// The tab showing: everything, or only series with new chapters (`categoryID` for your own shelves).
+    /// The tab showing (`categoryID` for your own shelves).
     @State private var filter: LibraryFilter = .all
-    /// Type and status, from the filter sheet.
-    @State private var narrowing = LibraryNarrowing()
     @AppStorage("libraryShelves") private var shelvesOn = true
     /// The shelf cover a series was opened from, so its page grows out of that cover.
     @State private var openedFrom: (series: String, source: String)?
@@ -336,7 +334,7 @@ struct LibraryView: View {
         let list = model.librarySeries.filter { series in
             (booksOn || !series.isPlainBook) && (Features.novelsOn || !series.isNovel)
                 && (query.isEmpty || series.title.localizedCaseInsensitiveContains(query)) && matches(series, filter)
-                && (shelf?.contains(series.id) ?? true) && narrowing.chosen.allSatisfy { matches(series, $0) }
+                && (shelf?.contains(series.id) ?? true)
         }
         return sorted(list)
     }
@@ -355,28 +353,22 @@ struct LibraryView: View {
     private var shown: [MangaSeries] {
         model.librarySeries.filter { (booksOn || !$0.isPlainBook) && (Features.novelsOn || !$0.isNovel) }
     }
-    /// All, and New chapters when there are some. Your categories sit beside them; types and status are filters.
+    /// Tabs with something in them (All always shows). Types stay visible here: don't hide them in a menu.
     private var tabs: [(LibraryFilter, Int)] {
-        let list = shown
-        let new = list.filter { matches($0, .new) }.count
-        var result: [(LibraryFilter, Int)] = [(LibraryFilter.all, list.count)]
-        if new > 0 || filter == .new { result.append((LibraryFilter.new, new)) }
-        return result
-    }
-    /// What the filter sheet offers: only filters that leave something. The kinds you chose in the setup come first.
-    private var filterChoices: [LibraryFilterChoice] {
-        let list = shown
+        // Content tabs follow the setup: the kinds you chose come first.
         let chosen = Interests.categories
-        let kinds = LibraryFilter.allCases.filter { $0.category != nil }
-        let ordered = LibraryNarrowing.statuses + kinds.filter { chosen.contains($0.category!) }
-            + kinds.filter { !chosen.contains($0.category!) } + [.books, .files]
+        let content = LibraryFilter.allCases.filter { $0.category != nil }
+        let ordered = LibraryFilter.allCases.filter { $0.category == nil && $0 != .books && $0 != .files }
+            + content.filter { chosen.contains($0.category!) } + content.filter { !chosen.contains($0.category!) } + [.books, .files]
         return ordered.compactMap { item in
-            let count = list.filter { matches($0, item) }.count
-            return count > 0 || narrowing.chosen.contains(item) ? LibraryFilterChoice(filter: item, count: count) : nil
+            if item == .books && !booksOn { return nil }
+            if item == .novels && !Features.novelsOn { return nil }
+            let count = model.librarySeries.filter { matches($0, item) && (booksOn || !$0.isPlainBook) && (Features.novelsOn || !$0.isNovel) }.count
+            return item == .all || count > 0 || item == filter ? (item, count) : nil
         }
     }
-    /// The All tab with nothing narrowing it: the launch card, shelves and recommendations live here.
-    private var atHome: Bool { query.isEmpty && filter == .all && categoryID == nil && !narrowing.isActive }
+    /// The All tab: the launch card, shelves and recommendations live here.
+    private var atHome: Bool { query.isEmpty && filter == .all && categoryID == nil }
     private struct Shelf: Identifiable {
         let id: String
         let title: String
@@ -487,7 +479,8 @@ struct LibraryView: View {
                             DiscoverStrip(openSeries: $openSeries, search: $shelfSearch, width: contentWidth)
                         }
                         // Recreate the shelf when the reader switches works, including identically titled adaptations.
-                        if atHome, showBecause, let recent = recentSeries {
+                        if query.isEmpty && categoryID == nil && showBecause, let recent = recentSeries,
+                           filter == .all || matches(recent, filter) {
                             if recent.readsAsText {
                                 TextRecommendationStrip(series: recent, width: contentWidth, openSeries: $openSeries, search: $shelfSearch)
                                     .id(recent.id)
@@ -497,14 +490,7 @@ struct LibraryView: View {
                                     .id(recent.id)
                             }
                         }
-                        if visible.isEmpty && query.isEmpty && narrowing.isActive {
-                            ContentUnavailableView {
-                                Label("No series match these filters", systemImage: "line.3.horizontal.decrease")
-                            } actions: {
-                                Button("Clear filters") { withAnimation(.snappy) { narrowing = LibraryNarrowing() } }
-                                    .buttonStyle(.borderedProminent).tint(Eclipse.accent)
-                            }
-                        } else if visible.isEmpty && query.isEmpty {
+                        if visible.isEmpty && query.isEmpty {
                             ContentUnavailableView {
                                 Label(query.isEmpty ? "Nothing here yet" : "No matches", systemImage: "books.vertical")
                             } description: {
@@ -558,7 +544,7 @@ struct LibraryView: View {
                     }
                 }.environmentObject(model)
             }
-            .sheet(isPresented: $options) { LibraryOptionsSheet(narrowing: $narrowing, choices: filterChoices).environmentObject(model).presentationDetents([.medium, .large]) }
+            .sheet(isPresented: $options) { LibraryOptionsSheet().environmentObject(model).presentationDetents([.medium, .large]) }
             .sheet(isPresented: $searchingEverywhere) { GlobalSearchSheet(query: query).environmentObject(model) }
             .sheet(item: $bookSearch) { item in BookSearchSheet(query: item.query).environmentObject(model) }
             .sheet(item: $shelfSearch) { item in
@@ -648,12 +634,7 @@ struct LibraryView: View {
                         withAnimation(.snappy) { searching = true }
                         searchFocused = true
                     }
-                    barButton("line.3.horizontal.decrease", narrowing.isActive ? "Filter and sort, filters on" : "Filter and sort") { options = true }
-                        .overlay(alignment: .topTrailing) {
-                            if narrowing.isActive {
-                                Circle().fill(Eclipse.highlight).frame(width: 8, height: 8).offset(x: -5, y: 7).allowsHitTesting(false)
-                            }
-                        }
+                    barButton("line.3.horizontal.decrease", "Sort and display") { options = true }
                     Menu {
                         Button { Task { await model.checkForUpdates(force: true) } } label: {
                             Label(model.checking ? "Checking for new chapters…" : "Check for new chapters", systemImage: "arrow.clockwise")
@@ -699,20 +680,20 @@ struct LibraryView: View {
                             categoryID = nil; filter = entry.0
                         }
                     }
-                    ForEach(Array(tabs.dropFirst()), id: \.0) { entry in
-                        tabButton(entry.0.title, count: entry.1, selected: categoryID == nil && filter == entry.0) {
-                            categoryID = nil; filter = entry.0
-                        }
-                    }
+                    // Your own shelves come right after "All".
                     ForEach(model.categories) { category in
                         tabButton(category.name, count: category.seriesIDs.filter { id in model.librarySeries.contains { $0.id == id } }.count,
                                   selected: categoryID == category.id) {
                             categoryID = category.id; filter = .all
                         }
                     }
+                    ForEach(Array(tabs.dropFirst()), id: \.0) { entry in
+                        tabButton(entry.0.title, count: entry.1, selected: categoryID == nil && filter == entry.0) {
+                            categoryID = nil; filter = entry.0
+                        }
+                    }
                 }.padding(.horizontal, 8)
             }
-            if narrowing.isActive { ActiveFilters(narrowing: $narrowing).transition(.opacity) }
             Rectangle().fill(Eclipse.hairline).frame(height: 0.5)
         }
         .background(.black.opacity(0.55))
@@ -732,6 +713,8 @@ struct LibraryView: View {
                         .padding(.horizontal, 5).padding(.vertical, 1)
                         .background((selected ? Eclipse.accent : Color.white.opacity(0.12)), in: Capsule())
                 }
+                // Always its full width: a count that grew while loading was cut to "…".
+                .fixedSize()
                 .foregroundStyle(selected ? Color.white : Color.secondary)
                 Capsule().fill(selected ? Eclipse.accent : Color.clear).frame(height: 3)
             }
@@ -783,10 +766,8 @@ struct LibraryView: View {
     }
 }
 
-/// The library's one filter button: what to show, the sort order and how the grid looks.
+/// Mihon's library sheet: sort order and how the grid looks.
 struct LibraryOptionsSheet: View {
-    var narrowing: Binding<LibraryNarrowing> = .constant(LibraryNarrowing())
-    var choices: [LibraryFilterChoice] = []
     @EnvironmentObject private var model: LibraryModel
     @AppStorage("libraryShelves") private var shelvesOn = true
     @Environment(\.dismiss) private var dismiss
@@ -800,14 +781,6 @@ struct LibraryOptionsSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                let status = choices.filter { LibraryNarrowing.statuses.contains($0.filter) }
-                let kinds = choices.filter { !LibraryNarrowing.statuses.contains($0.filter) }
-                if !kinds.isEmpty {
-                    Section("Type") { FilterChips(choices: kinds, narrowing: narrowing) }
-                }
-                if !status.isEmpty {
-                    Section("Status") { FilterChips(choices: status, narrowing: narrowing) }
-                }
                 Section("Sort") {
                     Picker("Sort", selection: $sortRaw) {
                         ForEach(LibrarySort.allCases) { Text($0.title).tag($0.rawValue) }
@@ -827,13 +800,8 @@ struct LibraryOptionsSheet: View {
             }
             .eclipseToggles()
             .scrollContentBackground(.hidden).background(Eclipse.surface)
-            .navigationTitle("Filter & sort").navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                if narrowing.wrappedValue.isActive {
-                    ToolbarItem(placement: .topBarLeading) { Button("Clear") { narrowing.wrappedValue = LibraryNarrowing() } }
-                }
-                ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() }.fontWeight(.semibold) }
-            }
+            .navigationTitle("Library").navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button("Done") { dismiss() }.fontWeight(.semibold) }
         }.preferredColorScheme(.dark)
     }
 }
@@ -1581,14 +1549,14 @@ struct LibrarySettingsPage: View {
                 Toggle(isOn: $novelsOn) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Light novels & web novels")
-                        Text("Read novels from Syosetu, Kakuyomu, Wuxiaworld and any novel site, set like a printed book, with on-device translation for raws. Adds a Light novels filter and novel sources in Browse.")
+                        Text("Read novels from Syosetu, Kakuyomu, Wuxiaworld and any novel site, set like a printed book, with on-device translation for raws. Adds a Light novels tab and novel sources in Browse.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 Toggle(isOn: $booksOn) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Books too")
-                        Text("Read normal books (EPUB, Kindle, FB2, TXT and more), set like a printed book. Adds a Books filter and free classics in Browse.")
+                        Text("Read normal books (EPUB, Kindle, FB2, TXT and more), set like a printed book. Adds a Books tab and free classics in Browse.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }
@@ -2042,7 +2010,8 @@ struct SeriesCard: View {
         let new = model.newCount(series)
         let offline = model.downloadedCount(series)
         let style = series.kind == .web ? Optional(model.style(for: series.id)) : nil
-        let reading = model.lastRead(series) != nil && read < total
+        // Only once a chapter is finished: opening a series shouldn't leave an empty bar on its cover.
+        let reading = read > 0 && read < total
         let k = min(1.45, max(0.8, width / 156))
         let radius = 10 * min(1.3, k)
         VStack(alignment: .leading, spacing: 6 * k) {

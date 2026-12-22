@@ -97,7 +97,8 @@ struct ProgressLine: View {
         GeometryReader { g in
             ZStack(alignment: .leading) {
                 Capsule().fill(Color.white.opacity(0.22))
-                Capsule().fill(Eclipse.glow).frame(width: max(height, g.size.width * CGFloat(min(1, max(0, value)))))
+                // Nothing read, nothing filled (not a stray dot).
+                if value > 0 { Capsule().fill(Eclipse.glow).frame(width: max(height, g.size.width * CGFloat(min(1, max(0, value))))) }
             }
         }
         .frame(height: height)

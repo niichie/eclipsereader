@@ -73,6 +73,22 @@ final class ScreenTourChecks: XCTestCase {
         let moon = try XCTUnwrap(model.series(id: "web-demo-moon"))
         let solo = try XCTUnwrap(model.series(id: "web-demo-solo"))
 
+        // No categories of your own, and a library that fills up after it's on screen: every type keeps its
+        // tab, and no count may be cut to "…".
+        let demo = model.state
+        let library: LibraryModel = model
+        let more = (1...124).map { n in
+            MangaSeries(id: "web-demo-more\(n)", url: URL(string: "https://example.invalid/more\(n)")!, title: "Series \(n)",
+                        cover: URL(string: "https://example.invalid/cover/more\(n)")!, kind: .web, chapters: Array(moon.chapters.suffix(3)), added: Date())
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(3))
+            library.state.series = (demo.series ?? []) + more
+        }
+        UserDefaults.standard.set(false, forKey: "libraryShowQuote")
+        try await show("library tabs", wait: 9, RootView())
+        UserDefaults.standard.removeObject(forKey: "libraryShowQuote")
+        model.state = demo
         model.addCategory("Weekend reads")
         if let shelf = model.categories.last { model.set(Array(model.librarySeries.prefix(5)), in: shelf, true) }
         try await show("library", wait: 9, RootView())
@@ -113,9 +129,7 @@ final class ScreenTourChecks: XCTestCase {
         try await show("add manga", AddMangaView { _ in })
         try await show("import library", MihonImportSheet())
         try await show("tracking sheet", AniListLinkSheet(series: moon))
-        try await show("library options", LibraryOptionsSheet(
-            narrowing: .constant(LibraryNarrowing(kind: .manga)),
-            choices: [.init(filter: .manga, count: 4), .init(filter: .manhwa, count: 2), .init(filter: .comic, count: 1), .init(filter: .reading, count: 3)]))
+        try await show("library options", LibraryOptionsSheet())
         try await show("bookmarks", BookmarksSheet { _ in })
         try await show("search", wait: 3, GlobalSearchSheet(query: "blade"))
     }
