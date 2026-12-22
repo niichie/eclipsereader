@@ -9,8 +9,7 @@ struct UpdatesView: View {
         let items = (model.state.newChapterIDs ?? []).compactMap { index[$0] }
         let grouped = Dictionary(grouping: items, by: { $0.0.id })
         // The latest find first (they're stored in the order they turned up).
-        var latest: [String: Int] = [:]
-        for (place, item) in items.enumerated() { latest[item.0.id] = place }
+        let latest = Dictionary(items.enumerated().map { ($0.element.0.id, $0.offset) }, uniquingKeysWith: max)
         let order = grouped.keys.sorted { (latest[$0] ?? 0) > (latest[$1] ?? 0) }
         NavigationStack {
             List {
