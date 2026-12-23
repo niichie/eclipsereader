@@ -1238,7 +1238,7 @@ struct SettingsView: View {
                         SettingsRow(title: "Reader", detail: "Page turns, direction, webtoons, translation", symbol: "book.pages.fill", tint: Eclipse.accent)
                     }
                     NavigationLink { LibrarySettingsPage() } label: {
-                        SettingsRow(title: "Library", detail: "Home screen, what you read, categories, alerts", symbol: "books.vertical.fill", tint: .indigo)
+                        SettingsRow(title: "Library", detail: "Home screen, categories, alerts", symbol: "books.vertical.fill", tint: .indigo)
                     }
                     NavigationLink { DownloadSettingsPage() } label: {
                         SettingsRow(title: "Downloads", detail: model.downloaded.isEmpty ? "Offline reading, temporary images" : "\(model.downloaded.count) chapters offline",
@@ -1464,7 +1464,7 @@ struct LibrarySettingsPage: View {
                 Text("eclipsereader checks when you open it (at most every six hours), and Updates has a Check now button. With notifications on, iOS also wakes it every few hours to check, shows a notification per updated series, and puts the count on the app icon.")
             }
         }.settingsPage("Library")
-            .sheet(isPresented: $interests) { HomeSetupSheet() }
+            .sheet(isPresented: $interests) { HomeSetupSheet(firstTime: false) }
     }
 }
 

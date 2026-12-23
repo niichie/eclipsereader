@@ -477,6 +477,8 @@ struct SpotlightPlaceholder: View {
 /// First launch: what you read, where it's from, and what the library home shows. Everything here can be changed
 /// later in Settings › Library.
 struct HomeSetupSheet: View {
+    /// The welcome at first launch; later the same choices open from Settings › Library › What you read.
+    var firstTime = true
     @Environment(\.dismiss) private var dismiss
     @AppStorage("homeSetupDone") private var done = false
     @AppStorage(Features.booksKey) private var books = false
@@ -487,14 +489,16 @@ struct HomeSetupSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    VStack(alignment: .leading, spacing: 6) {
-                        EclipseWordmark(size: 24)
-                        Text("A few choices and the app fits what you read. Change any of it later in Settings › Library › What you read.")
-                            .font(.subheadline).foregroundStyle(.secondary)
+                if firstTime {
+                    Section {
+                        VStack(alignment: .leading, spacing: 6) {
+                            EclipseWordmark(size: 24)
+                            Text("A few choices and the app fits what you read. Change any of it later in Settings › Library › What you read.")
+                                .font(.subheadline).foregroundStyle(.secondary)
+                        }
+                        .padding(.vertical, 4)
+                        .listRowBackground(Color.clear)
                     }
-                    .padding(.vertical, 4)
-                    .listRowBackground(Color.clear)
                 }
                 Section {
                     ForEach(SourceCategory.allCases.filter { $0 != .novels }) { kind in
@@ -525,17 +529,19 @@ struct HomeSetupSheet: View {
                 } header: { Text("Where from") } footer: {
                     Text("Steers suggestions on the launch card and Discover. Search still finds everything.")
                 }
-                Section {
-                    NavigationLink { GuideView() } label: {
-                        Label("Take the one-minute guide", systemImage: "questionmark.circle")
+                if firstTime {
+                    Section {
+                        NavigationLink { GuideView() } label: {
+                            Label("Take the one-minute guide", systemImage: "questionmark.circle")
+                        }
+                    } footer: {
+                        Text("What every button and setting does. It's always in Settings › Guide.")
                     }
-                } footer: {
-                    Text("What every button and setting does. It's always in Settings › Guide.")
                 }
             }
             .scrollContentBackground(.hidden).background(EclipseBackground())
             .eclipseToggles()
-            .navigationTitle("Make it yours").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(firstTime ? "Make it yours" : "What you read").navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Done") { finish(); dismiss() }.fontWeight(.semibold) }
             .onDisappear { finish() }
         }
