@@ -260,6 +260,7 @@ struct ReaderView: View {
                 }
                 // Page-turn haptics come from the page turner itself (ReaderContainerController),
                 // at the moment the page lands.
+                .onChange(of: keepScreenOn) { _, on in UIApplication.shared.isIdleTimerDisabled = on }
                 .sheet(isPresented: $settings) {
                     NavigationStack {
                         Form {
