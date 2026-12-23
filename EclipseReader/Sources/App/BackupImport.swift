@@ -149,7 +149,7 @@ struct MihonImportSheet: View {
                             }
                         }
                     } header: { Text("Not found on your sites") } footer: {
-                        Text("Tap one to search every site for it, or add its site in Browse › Manage sources and import again.")
+                        Text("Tap one to search every site for it, or add its site in Browse › Add or manage sources and import again.")
                     }
                 }
             }

@@ -32,17 +32,17 @@ struct GuideView: View {
             Section("Your library") {
                 item("plus.circle", "Adding series", "Search every site at once in Browse (your recent searches sit under the search field), open a series and tap Add, or paste a link with the + button. Files (CBZ, CBR, ZIP, PDF, folders of images) import from the + button too.")
                 item("star", "Favourites and categories", "Long-press a cover for options. Favourites get a tab in the library. Make your own shelves in Settings › Library › Categories; each one gets a tab.")
-                item("line.3.horizontal.decrease", "Sort and display", "The lines button at the top of the library sets the order, the cover size and what the home shows.")
-                item("sparkles", "Updates", "New chapters are checked every few hours when you open the app (pull down to check now). Swipe a chapter to clear it, or tap Clear all. Turn on notifications in the Updates tab.")
+                item("line.3.horizontal.decrease", "Sort and covers", "The lines button at the top of the library sets the order and how the covers look. The launch quote, Continue reading and suggestions are in Settings › Library.")
+                item("sparkles", "Updates", "New chapters are checked every few hours when you open the app (or tap Check now in Updates). Swipe a chapter to clear it, or tap Clear all. Turn on notifications in the Updates tab.")
                 item("arrow.down.circle", "Downloads", "Download chapters with the arrow on a series page or by swiping a chapter. Settings › Downloads has Wi-Fi only, download ahead while reading, and delete after reading.")
-                item("checkmark.circle", "Mark as read", "The tick on a series page marks every chapter read. It is also in the menu when you long-press a cover. To start over, use ⋯ › Mark all as unread.")
-                item("eye.slash", "Hidden series", "Long-press a cover › Hide. Hidden series show again only after Face ID.")
+                item("checkmark.circle", "Mark as read", "The tick on a series page marks every chapter read. To start over, use ⋯ › Mark all as unread.")
+                item("eye.slash", "Hidden series", "Long-press a cover › Hide. The library's ⋯ menu shows them again, after Face ID.")
                 item("folder.badge.gearshape", "Your own collection", "Add manga › Watch a folder: each folder inside is a series and its files are chapters. New chapters you drop in are added when you open the app or pull down to check.")
                 item("square.and.arrow.down.on.square", "Coming from Mihon or Tachimanga", "Settings › Backup & restore › Import from Mihon, Tachiyomi or Tachimanga brings over your library, read chapters, categories and tracker links from a .tachibk backup.")
                 item("note.text", "Notes and quiet series", "On a series' ⋯ menu: add a note of your own, or stop checking that series for new chapters.")
             }
             Section("Sources and sign-ins") {
-                item("safari", "Sources", "Browse groups sites by what they offer. Browse › Manage sources lets you rename, hide, remove, reorder and favourite them, add your own, or add a whole list (pasted, from a file, or a link you subscribe to).")
+                item("safari", "Sources", "Browse groups sites by what they offer. Browse › Add or manage sources lets you rename, hide, remove, reorder and favourite them, add your own, or add a whole list (pasted, from a file, or a link you subscribe to).")
                 item("person.crop.circle.badge.checkmark", "Signing in", "Sign in on a site inside the in-app browser, like you would in Safari; it stays signed in. In a source's settings, “Read with my browser sign-in” makes the reader load that site through the same session, so what your account can see opens in the reader too. Your password and session never leave the browser.")
                 item("square.stack.3d.up.badge.automatic", "Fill missing chapters", "On a series' ⋯ menu: when a site is missing chapters, the same series on another site fills the gaps. Filled chapters give way once the main site has them.")
                 item("arrow.triangle.swap", "Migrate", "Moves a series to another site and keeps your place, if its site closes or moves.")

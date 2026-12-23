@@ -6,7 +6,6 @@ struct SeriesMenu: View {
     @ObservedObject var model: LibraryModel
     let item: MangaSeries
     let read: (Chapter) -> Void
-    let changeCover: () -> Void
     let select: (() -> Void)?
     let remove: () -> Void
     var body: some View {
@@ -19,12 +18,8 @@ struct SeriesMenu: View {
         if !model.progress(of: item).finished && !item.chapters.isEmpty {
             Button { model.markAllRead([item]) } label: { Label("Mark all as read", systemImage: "checkmark.circle") }
         }
-        Button(action: changeCover) { Label("Change cover…", systemImage: "photo") }
         if let select {
             Button(action: select) { Label("Select", systemImage: "checkmark.circle") }
-        }
-        Picker("Reads as", selection: Binding(get: { model.styleOverride(item.id) }, set: { model.setStyle($0, for: item.id) })) {
-            ForEach(ReadingStyle.allCases, id: \.self) { Label($0.title, systemImage: $0.symbol).tag($0) }
         }
         if !model.categories.isEmpty {
             Menu {

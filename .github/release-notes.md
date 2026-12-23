@@ -2,6 +2,15 @@
 
 ## New in 1.2
 
+1.2.3 removes doubles, so each thing is in one place:
+- Checking for new chapters is in Updates, not in the library and series menus or Settings.
+- Covers say less: no MANGA label, and the number in the corner only shows once you've started a series.
+- Shorter menus: on covers, chapters, series pages and in the reader.
+- The library's lines button is only sorting and covers. The launch quote, Continue reading, suggestions, what you read, categories and notifications are all in Settings › Library.
+- Settings has three groups: Reading, Your data and More. The settings inside the reader match Settings › Reader.
+- The Browser page is gone: clearing website data is in Privacy, and the Safari bookmark is with your sources.
+- Hidden series are in the library's ⋯ menu, clearing history is in History, and adding sites is in Browse › Add or manage sources.
+
 1.2.2 takes the New chapters tab off the top of the library. New chapters are only in Updates now, where you can swipe one away, clear a series, or clear all.
 
 Also in 1.2.2:

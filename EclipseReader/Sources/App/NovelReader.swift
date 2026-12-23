@@ -723,7 +723,7 @@ struct NovelReaderView: View {
                             speaker.start([(typeset.sections[ref.section].string as NSString).substring(from: ref.range.location)])
                         }
                     }
-                    Button("Stop reading aloud") { speaker.stop() }
+                    if speaker.speaking { Button("Stop reading aloud") { speaker.stop() } }
                     if let from = beforeSearch, let typeset {
                         Button("Return to previous passage") {
                             if let previousChapter, previousChapter.id != chapter.id {

@@ -11,11 +11,12 @@ final class PassageSpeaker: NSObject, ObservableObject, AVSpeechSynthesizerDeleg
         let id = ObjectIdentifier(utterance)
         Task { @MainActor [weak self] in
             guard let self, utteranceID == id else { return }
-            play(position + 1)
+            if passages.indices.contains(position + 1) { play(position + 1) } else { speaking = false }
         }
     }
     private var passages: [String] = []
     @Published private(set) var position = 0
+    @Published private(set) var speaking = false
     func start(_ strings: [String], at index: Int = 0) {
         stop()
         passages = strings.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -25,6 +26,7 @@ final class PassageSpeaker: NSObject, ObservableObject, AVSpeechSynthesizerDeleg
         guard passages.indices.contains(index) else { return }
         synth.stopSpeaking(at: .immediate)
         position = index
+        speaking = true
         let text = passages[index]
         let speech = AVSpeechUtterance(string: text)
         if let language = NLLanguageRecognizer.dominantLanguage(for: text) {
@@ -33,7 +35,7 @@ final class PassageSpeaker: NSObject, ObservableObject, AVSpeechSynthesizerDeleg
         utteranceID = ObjectIdentifier(speech)
         synth.speak(speech)
     }
-    func stop() { utteranceID = nil; synth.stopSpeaking(at: .immediate); passages = []; position = 0 }
+    func stop() { utteranceID = nil; synth.stopSpeaking(at: .immediate); passages = []; position = 0; speaking = false }
 }
 
 /// Uses UTF-16 offsets, matching the book typesetter and persisted bookmarks.

@@ -4,6 +4,9 @@ import SwiftUI
 struct UpdatesView: View {
     @EnvironmentObject private var model: LibraryModel
     @State private var reader: Chapter?
+    private var checkNow: some View {
+        Button("Check now") { Task { await model.checkForUpdates(force: true) } }.buttonStyle(.bordered)
+    }
     var body: some View {
         let index = model.chapterIndex
         let items = (model.state.newChapterIDs ?? []).compactMap { index[$0] }
@@ -31,34 +34,39 @@ struct UpdatesView: View {
                             }
                             .buttonStyle(.borderless).accessibilityLabel("Not now")
                         }
-                        .swipeActions { Button("Not now") { model.state.notifyNew = false; model.save() } }
-                    }
-                }
-                Section {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(model.checking ? "Checking for new chapters…" : items.isEmpty ? "Up to date"
-                                 : "\(items.count) new chapter\(items.count == 1 ? "" : "s")")
-                                .font(.headline)
-                            if let last = model.state.lastUpdateCheck {
-                                Text("Last checked \(last.formatted(.relative(presentation: .named)))")
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
-                        }
-                        Spacer()
-                        if model.checking { ProgressView() } else {
-                            Button("Check now") { Task { await model.checkForUpdates(force: true) } }.buttonStyle(.bordered)
-                        }
                     }
                 }
                 if items.isEmpty && !model.checking {
-                    // A row below the cards (not an overlay), so short screens like the Duo's front one never overlap them.
+                    // A row (not an overlay), so short screens like the Duo's front one never overlap it.
                     Section {
-                        ContentUnavailableView("No new chapters", systemImage: "sparkles",
-                                               description: Text("New chapters from the series in your library appear here. eclipsereader checks every few hours when you open it."))
-                            .frame(maxWidth: .infinity)
+                        ContentUnavailableView {
+                            Label("You're up to date", systemImage: "sparkles")
+                        } description: {
+                            VStack(spacing: 6) {
+                                Text("New chapters from the series in your library appear here.")
+                                if let last = model.state.lastUpdateCheck {
+                                    Text("Last checked \(last.formatted(.relative(presentation: .named)))").font(.footnote)
+                                }
+                            }
+                        } actions: { checkNow }
+                        .frame(maxWidth: .infinity)
                     }
                     .listRowBackground(Color.clear)
+                } else {
+                    Section {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(model.checking ? "Checking for new chapters…" : "\(items.count) new chapter\(items.count == 1 ? "" : "s")")
+                                    .font(.headline)
+                                if let last = model.state.lastUpdateCheck {
+                                    Text("Last checked \(last.formatted(.relative(presentation: .named)))")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                            Spacer()
+                            if model.checking { ProgressView() } else { checkNow }
+                        }
+                    }
                 }
                 ForEach(order, id: \.self) { seriesID in
                     if let entries = grouped[seriesID], let series = entries.first?.0 {

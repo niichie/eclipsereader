@@ -228,6 +228,7 @@ struct SourcesPage: View {
     @State private var importing = false
     @State private var adding = false
     @State private var showHidden = false
+    @State private var copied = false
     var body: some View {
         List {
             Section {
@@ -263,6 +264,14 @@ struct SourcesPage: View {
                             .swipeActions { Button("Unsubscribe", role: .destructive) { model.unsubscribeSourceList(url) } }
                     }
                 } header: { Text("Subscribed lists") } footer: { Text("Read again at every launch, so new sites in a list show up.") }
+            }
+            Section {
+                Button {
+                    UIPasteboard.general.string = "javascript:location.href='eclipsereader://open?url='+encodeURIComponent(location.href)"
+                    copied = true
+                } label: { Label(copied ? "Copied" : "Copy the Safari bookmark", systemImage: copied ? "checkmark" : "bookmark") }
+            } header: { Text("Send pages from Safari") } footer: {
+                Text("In Safari, bookmark any page, edit the bookmark and paste this as its address. Tap it on a manga page and it opens here, ready to add. Shortcuts can open eclipsereader://open?url=… too.")
             }
             Section {
                 Toggle("Show hidden sources", isOn: $showHidden)

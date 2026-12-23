@@ -120,6 +120,8 @@ More detail on the bigger App types:
 ## Product rules (agreed with the owner, keep them)
 
 - Tried and rejected by the owner, don't bring back: full-screen cover art on series pages (show the whole cover), type tabs hidden behind a filter button, new chapters anywhere on the library's home (no row, no top tab, no NEW badge on covers: they belong in Updates at the bottom, quietly), chapters split into groups of 50, guided view (Panels).
+- Where controls go: sorting and cover looks are the library's lines button; anything you set once is in Settings; anything about one series is on its page; checking or clearing a list is on that list's own tab.
+- One place for each thing. Before adding a button, menu item or setting, check that it isn't reachable somewhere else already.
 
 - Picture content is the core. Light novels and books are setup or Settings options, off by default.
 - **Sources:**

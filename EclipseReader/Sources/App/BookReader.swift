@@ -833,7 +833,7 @@ struct BookReaderView: View {
                             speaker.start([(typeset.sections[ref.section].string as NSString).substring(from: ref.range.location)])
                         }
                     }
-                    Button("Stop reading aloud") { speaker.stop() }
+                    if speaker.speaking { Button("Stop reading aloud") { speaker.stop() } }
                     if let from = beforeSearch, let typeset {
                         Button("Return to previous passage") { page = typeset.page(for: from.section, offset: from.range.location); beforeSearch = nil }
                     }

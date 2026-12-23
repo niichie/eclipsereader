@@ -22,7 +22,6 @@ struct StatsPage: View {
         }
         let week = days.suffix(7)
         let totalMinutes = readingLog.values.reduce(0, +) / 60
-        let totalFinished = finishedLog.values.reduce(0, +)
         let streak = Self.streak(readingLog, calendar: calendar, today: today)
         Form {
             Section {
@@ -59,8 +58,6 @@ struct StatsPage: View {
             }
             Section("All time") {
                 LabeledContent("Time reading", value: Self.duration(totalMinutes))
-                LabeledContent("Chapters finished", value: "\(totalFinished)")
-                LabeledContent("Series in your library", value: "\(model.librarySeries.count)")
                 LabeledContent("Chapters read", value: "\(model.librarySeries.reduce(0) { $0 + model.readCount($1) })")
             }
         }

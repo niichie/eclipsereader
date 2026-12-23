@@ -1017,7 +1017,6 @@ final class LibraryModel: ObservableObject {
         state.sites = sites
         save()
     }
-    func removeSite(_ site: SavedSite) { removeSource(site) }
 
     // MARK: Favourites and bookmarks
 

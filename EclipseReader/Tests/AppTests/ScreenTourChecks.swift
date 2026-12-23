@@ -151,7 +151,6 @@ final class ScreenTourChecks: XCTestCase {
         try await show("settings backup", NavigationStack { BackupSettingsPage() })
         try await show("settings tracking", NavigationStack { TrackingSettingsPage() })
         try await show("settings privacy", NavigationStack { PrivacySettingsPage() })
-        try await show("settings browser", NavigationStack { BrowserSettingsPage() })
         try await show("settings categories", NavigationStack { CategoriesPage() })
         try await show("settings about", NavigationStack { AboutPage() })
         try await show("stats", NavigationStack { StatsPage() })
@@ -160,6 +159,11 @@ final class ScreenTourChecks: XCTestCase {
 
         try await show("add manga", AddMangaView { _ in })
         try await show("import library", MihonImportSheet())
+        try await show("home setup", HomeSetupSheet())
+        let withNew = model.state
+        model.state.newChapterIDs = []
+        try await show("updates empty", UpdatesView())
+        model.state = withNew
         try await show("tracking sheet", AniListLinkSheet(series: moon))
         try await show("library options", LibraryOptionsSheet())
         try await show("bookmarks", BookmarksSheet { _ in })

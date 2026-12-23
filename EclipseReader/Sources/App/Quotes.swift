@@ -478,10 +478,6 @@ struct SpotlightPlaceholder: View {
 /// later in Settings › Library.
 struct HomeSetupSheet: View {
     @Environment(\.dismiss) private var dismiss
-    @AppStorage("libraryShowQuote") private var showQuote = true
-    @AppStorage("libraryShowContinue") private var showContinue = true
-    @AppStorage("libraryShowDiscover") private var showDiscover = false
-    @AppStorage("libraryShowBecause") private var showBecause = false
     @AppStorage("homeSetupDone") private var done = false
     @AppStorage(Features.booksKey) private var books = false
     @AppStorage(Features.novelsKey) private var novels = false
@@ -494,7 +490,7 @@ struct HomeSetupSheet: View {
                 Section {
                     VStack(alignment: .leading, spacing: 6) {
                         EclipseWordmark(size: 24)
-                        Text("A few choices and the app fits what you read. Change any of it later in Settings › Library.")
+                        Text("A few choices and the app fits what you read. Change any of it later in Settings › Library › What you read.")
                             .font(.subheadline).foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 4)
@@ -529,12 +525,6 @@ struct HomeSetupSheet: View {
                 } header: { Text("Where from") } footer: {
                     Text("Steers suggestions on the launch card and Discover. Search still finds everything.")
                 }
-                Section {
-                    option($showQuote, "Manga quote on launch", "A line from a top-rated series you're into each time you open the app, with a button to start reading it.", "quote.opening")
-                    option($showContinue, "Continue reading", "Pick up where you left off in one tap.", "play.circle")
-                    option($showDiscover, "Popular on MangaDex", "A row of what everyone's reading right now.", "flame")
-                    option($showBecause, "Because you read…", "Series like the one you read last.", "sparkles")
-                } header: { Text("Your library home") }
                 Section {
                     NavigationLink { GuideView() } label: {
                         Label("Take the one-minute guide", systemImage: "questionmark.circle")

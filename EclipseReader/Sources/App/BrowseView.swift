@@ -27,9 +27,6 @@ struct BrowseView: View {
     @EnvironmentObject private var model: LibraryModel
     @State private var address = ""
     @State private var browsing: BrowseTarget?
-    @State private var addingSite = false
-    @State private var newSiteName = ""
-    @State private var newSiteURL = ""
     @State private var popular: [DiscoverItem] = []
     @StateObject private var search = GlobalSearchModel()
     @State private var searchingText: String?
@@ -80,7 +77,7 @@ struct BrowseView: View {
                         Text("Search every site at once above, or open a site below and tap **Add** on a series. It joins your library with every chapter, ready to read or download.")
                             .font(.subheadline).foregroundStyle(.secondary)
                         NavigationLink { SourcesPage().environmentObject(model) } label: {
-                            Label("Manage sources", systemImage: "slider.horizontal.3").frame(maxWidth: .infinity, alignment: .leading)
+                            Label("Add or manage sources", systemImage: "slider.horizontal.3").frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(14).eclipseCard(cornerRadius: 14)
                         }.buttonStyle(.plain)
                     }
@@ -108,13 +105,7 @@ struct BrowseView: View {
                         }
                     }
                     let other = model.sources.filter { $0.category == nil && $0.hidden != true && $0.favorite != true }
-                    section("Your sites", detail: other.isEmpty ? "Save any site from the browser’s menu, or add a whole list" : nil) {
-                        if !other.isEmpty { siteGrid(other) }
-                        Button { newSiteName = ""; newSiteURL = ""; addingSite = true } label: {
-                            Label("Add a site", systemImage: "plus.circle").frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(14).eclipseCard(cornerRadius: 14)
-                        }.buttonStyle(.plain)
-                    }
+                    if !other.isEmpty { section("Your sites", detail: nil) { siteGrid(other) } }
                     if booksOn && searchingText == nil { BooksBrowseSection(browsing: $browsing, opened: $opened) }
                 }
                 .padding(20)
@@ -126,12 +117,6 @@ struct BrowseView: View {
             .fullScreenCover(item: $browsing) { target in MangaBrowserView(start: target.url).environmentObject(model) }
             .sheet(item: $opened) { series in SeriesSheet(series: series).environmentObject(model) }
             .task { if popular.isEmpty { popular = (try? await Discover.mangaDex(limit: 20)) ?? [] } }
-            .alert("Add a site", isPresented: $addingSite) {
-                TextField("Name", text: $newSiteName)
-                TextField("https://…", text: $newSiteURL).textInputAutocapitalization(.never).keyboardType(.URL)
-                Button("Save") { if let url = WebLink.parse(newSiteURL) { model.saveSite(name: newSiteName, url: url) } }
-                Button("Cancel", role: .cancel) {}
-            } message: { Text("Saved sites appear here for one-tap browsing.") }
         }
     }
     /// `site`: search just that one site (from a "Find on…" menu).
@@ -249,8 +234,7 @@ struct BrowseView: View {
     private func siteGrid(_ sites: [SavedSite]) -> some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: 10)], spacing: 10) {
             ForEach(sites) { site in
-                SiteRow(name: site.name, host: site.url.host ?? "", note: site.note,
-                        native: site.native == true) {
+                SiteRow(name: site.name, host: site.url.host ?? "", note: site.note) {
                     if site.url == ReadBerserkParser.home { opened = model.berserk }
                     else { browsing = BrowseTarget(url: site.url) }
                 }
@@ -273,20 +257,13 @@ private struct SiteRow: View {
     let name: String
     let host: String
     let note: String?
-    var native = false
     let action: () -> Void
     var body: some View {
         Button(action: action) {
             HStack(spacing: 12) {
                 SiteIcon(host: host, name: name)
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Text(name).font(.headline).lineLimit(1)
-                        if native {
-                            Image(systemName: "bolt.fill").font(.caption2).foregroundStyle(Eclipse.highlight)
-                                .accessibilityLabel("Connected")
-                        }
-                    }
+                    Text(name).font(.headline).lineLimit(1)
                     Text(note ?? host).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 }
                 Spacer(minLength: 4)

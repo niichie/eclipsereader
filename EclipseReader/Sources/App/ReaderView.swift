@@ -52,7 +52,6 @@ struct ReaderView: View {
     @State private var speechTask: Task<Void, Never>?
     @State private var scanNonce = 0
     @State private var tallPages = 0
-    @State private var pickingCover = false
     @State private var toast: String?
     @State private var autoScrolling = false
     @AppStorage("autoScrollSpeed") private var autoSpeed = 95.0
@@ -265,27 +264,17 @@ struct ReaderView: View {
                     NavigationStack {
                         Form {
                             Section {
-                                Picker("This series reads as", selection: Binding(
-                                    get: { library.styleOverride(library.seriesID(for: chapter)) },
-                                    set: { library.setStyle($0, for: library.seriesID(for: chapter)) })) {
-                                    ForEach(ReadingStyle.allCases, id: \.self) { style in
-                                        Label(style.title, systemImage: style.symbol).tag(style)
-                                    }
-                                }
-                            } footer: {
-                                Text("Now: \(library.style(for: library.seriesID(for: chapter)).title) · \(library.style(for: library.seriesID(for: chapter)).detail). The settings below are your manga defaults.")
-                            }
-                            Section {
                                 NavigationLink { GuideView() } label: { Label("What do these do?", systemImage: "questionmark.circle") }
+                            } footer: {
+                                Text("These are your usual settings. To change how just this series reads, use the first button in the bottom bar (now: \(library.style(for: library.seriesID(for: chapter)).title)).")
                             }
                             ReaderPreferencesForm(preferences: Binding(get: { library.preferences }, set: { library.preferences = $0 }))
                             Section {
                                 LabeledSlider(title: "Dim artwork", symbol: "sun.min", value: $dimming, range: 0...0.7)
-                                LabeledSlider(title: "Warm filter", symbol: "flame", value: $warmth, range: 0...0.6)
                             } header: {
-                                Text("Screen dimming")
+                                Text("Just for now")
                             } footer: {
-                                Text("Dim artwork darkens the pages for this reading session. The warm filter tints them amber for night reading and stays on until you turn it down. Both apply inside the reader only.")
+                                Text("Darkens the pages until you leave the reader.")
                             }
                         }.eclipseToggles().navigationTitle("Reader settings").navigationBarTitleDisplayMode(.inline)
                             .toolbar { Button("Done") { settings = false } }
@@ -302,11 +291,6 @@ struct ReaderView: View {
                             try await library.chooseCoverPage(current, seriesID: seriesID, chapter: source)
                             flash("Cover updated")
                         } catch { flash("Couldn’t use this page") }
-                    }
-                }
-                .sheet(isPresented: $pickingCover) {
-                    if let series = library.series(id: library.seriesID(for: chapter)) {
-                        CoverPicker(series: series).environmentObject(library)
                     }
                 }
                 .overlay(alignment: .top) {
@@ -385,7 +369,6 @@ struct ReaderView: View {
             .disabled(pages.isEmpty)
             Menu {
                 if chapter.url.scheme == "https" { Button("Open in browser", systemImage: "safari") { website = true } }
-                Button("Reload chapter", systemImage: "arrow.clockwise") { retry += 1 }
                 if library.canDownload(chapter) && !library.isDownloaded(chapter) && library.downloads[chapter.id] == nil {
                     Button("Download chapter", systemImage: "arrow.down.circle") { library.download([chapter]) }
                 }
@@ -424,43 +407,43 @@ struct ReaderView: View {
                         }
                     }
                 }
-                Button("Copy reader report", systemImage: "doc.on.doc") {
-                    let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
-                    let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
-                    let source = chapter.url.scheme == "https" ? chapter.url.host ?? "Website" : "Local"
-                    let dimensions = pages[safe: page].map { "\(Int($0.width ?? 0)) × \(Int($0.height ?? 0))" } ?? "unknown"
-                    UIPasteboard.general.string = "EclipseReader \(version) (\(build))\nSource: \(source)\nPage: \(page + 1)/\(pages.count)\nPublished dimensions: \(dimensions)\n\(handle.diagnostics(page: page))\nMode: \(effective.mode)\nEnhance: \(effective.enhance ?? true)\nChapter load failed: \(failure != nil)"
-                    flash("Reader report copied")
-                }
-                if library.isDownloaded(chapter), let index = origin[safe: page] ?? (pages.indices.contains(page) ? page : nil) {
-                    Button("Repair offline page", systemImage: "wrench") {
-                        let target = chapter
+                if pages.indices.contains(page) {
+                    Button("Use this page as cover", systemImage: "photo") {
+                        let current = pages[page]
+                        let seriesID = library.seriesID(for: chapter)
+                        let source = chapter
                         Task {
                             do {
-                                try await library.repairOfflinePage(target, index: index)
-                                if target.id == chapter.id { retry += 1; flash("Offline page repaired") }
-                            } catch { flash(error.localizedDescription) }
+                                try await library.chooseCoverPage(current, seriesID: seriesID, chapter: source)
+                                flash("Cover updated")
+                            } catch { flash("Couldn’t use this page: \(error.localizedDescription)") }
                         }
                     }
-                }
-                Section("Cover") {
-                    if pages.indices.contains(page) {
-                        Button("Use this page as cover", systemImage: "photo") {
-                            let current = pages[page]
-                            let seriesID = library.seriesID(for: chapter)
-                            let source = chapter
-                            Task {
-                                do {
-                                    try await library.chooseCoverPage(current, seriesID: seriesID, chapter: source)
-                                    flash("Cover updated")
-                                } catch { flash("Couldn’t use this page: \(error.localizedDescription)") }
-                            }
-                        }
-                    }
-                    Button("Change cover…", systemImage: "photo.on.rectangle.angled") { pickingCover = true }
                 }
                 if chapter.url.scheme == "https" {
                     ShareLink(item: chapter.url) { Label("Share link", systemImage: "square.and.arrow.up") }
+                }
+                Menu("Something wrong?") {
+                    Button("Reload chapter", systemImage: "arrow.clockwise") { retry += 1 }
+                    if library.isDownloaded(chapter), let index = origin[safe: page] ?? (pages.indices.contains(page) ? page : nil) {
+                        Button("Repair offline page", systemImage: "wrench") {
+                            let target = chapter
+                            Task {
+                                do {
+                                    try await library.repairOfflinePage(target, index: index)
+                                    if target.id == chapter.id { retry += 1; flash("Offline page repaired") }
+                                } catch { flash(error.localizedDescription) }
+                            }
+                        }
+                    }
+                    Button("Copy reader report", systemImage: "doc.on.doc") {
+                        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
+                        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
+                        let source = chapter.url.scheme == "https" ? chapter.url.host ?? "Website" : "Local"
+                        let dimensions = pages[safe: page].map { "\(Int($0.width ?? 0)) × \(Int($0.height ?? 0))" } ?? "unknown"
+                        UIPasteboard.general.string = "EclipseReader \(version) (\(build))\nSource: \(source)\nPage: \(page + 1)/\(pages.count)\nPublished dimensions: \(dimensions)\n\(handle.diagnostics(page: page))\nMode: \(effective.mode)\nEnhance: \(effective.enhance ?? true)\nChapter load failed: \(failure != nil)"
+                        flash("Reader report copied")
+                    }
                 }
             } label: { Image(systemName: "ellipsis.circle").frame(width: 44, height: 44) }
                 .accessibilityLabel("Reader options")

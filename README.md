@@ -32,13 +32,13 @@ Everything else that changed is on the [releases page](https://github.com/niichi
 ## Features
 
 ### Library
-- Mihon-style home that scales with the screen: a cover grid in three sizes, unread / **NEW** / downloaded badges and progress bars.
+- Mihon-style home that scales with the screen: a cover grid in three sizes, chapters-left and downloaded badges and progress bars.
 - Your own **categories**, each with its own tab.
 - **Tabs with counts** for each type you have (manga, manhwa, manhua, webtoons, comics), plus favourites, series you're reading, downloads and what's on your device (light novels and books when you turn those on). The kinds you chose in the setup come first.
 - **Series pages** with the whole cover, tinted by its colours. Mark a whole series read (or unread) in one tap. One plain chapter list, with a button to jump to where you left off.
 - **Select several series** to mark read, download, file into a category, hide or remove in one go.
 - **One launch card that doubles as a recommendation:** a quote pulled live from two anime quote databases (Yurippe and AnimeChan) plus a hand-picked list, kept only when AniList readers rate the work 77% or higher and it's a kind you chose (manga, manhwa, manhua, light novels) from a country you chose. Top-rated picks of your kinds fill in where quotes are thin. It shows the cover, score and year; *Read* finds it on every site (light novels on the novel sites), and shuffle shows another. It never repeats a recent one or suggests something already in your library, and it shrinks on small screens.
-- A **first-launch setup** asks what you're into (manga, manhwa, manhua, webtoons, comics; light novels and books as options), where from (Japan, Korea, China, Taiwan; raws too), and what the home shows. Change any of it in Settings › Library.
+- A **first-launch setup** asks what you're into (manga, manhwa, manhua, webtoons, comics; light novels and books as options) and where from (Japan, Korea, China, Taiwan; raws too). Change any of it in Settings › Library › What you read.
 - **"Because you read"**: AniList recommendations based on the last series you read, matched to its kind (manga, manhwa, manhua, webtoons or comics), one per series, never something you already own. The shelf is saved, so it shows at once on launch.
 - **Bookmarks** in every reader (Library ⋯ › Bookmarks) and **favourite series**.
 - A plain-language **Guide** to every button and setting (Settings › Guide, the end of the setup, and the reader's settings).
