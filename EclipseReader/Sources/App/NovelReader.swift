@@ -81,13 +81,16 @@ extension LibraryModel {
     func updateNovel(_ series: MangaSeries) async throws -> [Chapter] {
         let found = try await novelInfo(series.url)
         guard var list = state.series, let i = list.firstIndex(where: { $0.id == series.id }) else { return [] }
-        let known = Set(list[i].chapters.map { LinkedSource.key($0.url) })
-        let fresh = found.chapters.filter { !known.contains(LinkedSource.key($0.url)) }
-        if NovelSource.isDedicated(series.url), found.chapters.count >= list[i].chapters.count {
+        let whole = NovelSource.isDedicated(series.url) && found.chapters.count >= list[i].chapters.count
+        let result = ChapterRefresh.compare(list[i].chapters, with: found.chapters,
+                                            keepsAddress: { !whole && (self.isDownloaded($0) || self.downloads[$0.id] != nil) })
+        let fresh = result.fresh
+        if whole {
             list[i].chapters = found.chapters
-        } else if !fresh.isEmpty {
-            list[i].chapters = ChapterOrder.sorted(list[i].chapters + fresh)
+        } else if !fresh.isEmpty || !result.moved.isEmpty || list[i].chapters.isEmpty {
+            list[i].chapters = ChapterOrder.sorted(result.kept + fresh)
         }
+        carry(result.moved)
         if list[i].summary == nil { list[i].summary = found.summary }
         if list[i].language == nil { list[i].language = found.language }
         state.series = list

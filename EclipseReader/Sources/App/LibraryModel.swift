@@ -154,6 +154,12 @@ final class LibraryModel: ObservableObject {
             }
             restored.defaultsVersion = 8
         }
+        // v9: chapters whose links changed were added again and announced as new. The next check puts
+        // them back together, so make it the next time the app opens.
+        if (restored.defaultsVersion ?? 0) < 9 {
+            restored.lastUpdateCheck = nil
+            restored.defaultsVersion = 9
+        }
         #if DEBUG
         if ReaderTestFixture.demo { restored = ReaderTestFixture.demoState() }
         #endif
@@ -709,8 +715,13 @@ final class LibraryModel: ObservableObject {
         guard series.kind == .web else { return }
         let found = try await inspectAny(series.url)
         guard var list = state.series, let i = list.firstIndex(where: { $0.id == series.id }) else { return }
-        let known = Set(list[i].chapters.map { LinkedSource.key($0.url) })
-        var fresh = found.chapters.filter { !known.contains(LinkedSource.key($0.url)) }
+        let stays: (Chapter) -> Bool = { self.isDownloaded($0) || self.downloads[$0.id] != nil }
+        // Chapters from a second site aren't in this site's list, which doesn't mean they moved.
+        let filled = list[i].chapters.filter { ChapterMerge.isFiller($0, from: series.merged?.host) }
+        let own = list[i].chapters.filter { !ChapterMerge.isFiller($0, from: series.merged?.host) }
+        let result = ChapterRefresh.compare(own, with: found.chapters, numbered: state.chapterNumbering?[series.id] != nil, keepsAddress: stays)
+        var fresh = result.fresh, moved = result.moved
+        if !moved.isEmpty || (own.isEmpty && !result.kept.isEmpty) { list[i].chapters = ChapterOrder.sorted(result.kept + filled) }
         if !fresh.isEmpty {
             if let start = state.chapterNumbering?[series.id] {
                 // Numbered by you: new chapters come after the ones you have and carry on the count.
@@ -721,6 +732,12 @@ final class LibraryModel: ObservableObject {
         }
         // A merged second site fills the gaps (and filler chapters give way once the main site has them).
         if let merged = list[i].merged, let other = try? await inspectAny(merged) {
+            let again = ChapterRefresh.compare(filled, with: other.chapters, keepsAddress: stays)
+            if !filled.isEmpty, !again.moved.isEmpty {
+                list[i].chapters = ChapterOrder.sorted(list[i].chapters.filter { !ChapterMerge.isFiller($0, from: merged.host) } + again.kept)
+                moved += again.moved
+            }
+            carry(moved); moved = []
             let before = Set(list[i].chapters.map(\.id))
             list[i].chapters = ChapterMerge.combine(main: list[i].chapters, filler: other.chapters, fillerHost: merged.host,
                                                     keep: { self.state.progress[$0.id] != nil })
@@ -728,6 +745,7 @@ final class LibraryModel: ObservableObject {
         }
         if list[i].cover == nil { list[i].cover = found.cover }
         if list[i].summary == nil { list[i].summary = found.summary }
+        carry(moved)
         state.series = list
         if let style = found.style, state.detectedStyles?[series.id] == nil {
             var map = state.detectedStyles ?? [:]; map[series.id] = style; state.detectedStyles = map
@@ -808,6 +826,42 @@ final class LibraryModel: ObservableObject {
         if state.autoDownloadNew == true, let started = self.series(id: seriesID), lastRead(started) != nil {
             download(fresh)
         }
+    }
+    /// Chapters whose address changed keep everything stored for them: progress, bookmarks, your place.
+    /// They count as new only if they already did.
+    func carry(_ moves: [ChapterRefresh.Move]) {
+        guard !moves.isEmpty else { return }
+        settleReadUndo()
+        var next = state
+        let wereNew = Set(next.newChapterIDs ?? [])
+        var renamed: [String: String] = [:], notNew = Set<String>(), stillNew: [String] = []
+        for move in moves where move.old.id != move.new.id {
+            renamed[move.old.id] = move.new.id
+            notNew.insert(move.old.id)
+            if wereNew.contains(move.old.id) { stillNew.append(move.new.id) } else { notNew.insert(move.new.id) }
+            guard let old = next.progress.removeValue(forKey: move.old.id) else { continue }
+            if var there = next.progress[move.new.id] {
+                if old.updated > there.updated { let done = there.completed; there = old; there.completed = there.completed || done }
+                else if old.completed { there.completed = true }
+                next.progress[move.new.id] = there
+            } else { next.progress[move.new.id] = old }
+        }
+        if let last = next.lastChapterID, let id = renamed[last] { next.lastChapterID = id }
+        if let marks = next.bookmarks {
+            next.bookmarks = marks.map { mark in
+                guard let id = renamed[mark.chapterID] else { return mark }
+                var mark = mark; mark.chapterID = id; return mark
+            }
+        }
+        for (id, date) in next.hiddenHistoryDates ?? [:] { if let now = renamed[id] { next.hiddenHistoryDates?[now] = date } }
+        for (series, place) in next.novelPositions ?? [:] {
+            if let id = renamed[place.chapterID] { next.novelPositions?[series]?.chapterID = id }
+        }
+        if let list = next.newChapterIDs {
+            let left = list.filter { !notNew.contains($0) }, have = Set(left)
+            next.newChapterIDs = left + stillNew.filter { !have.contains($0) }
+        }
+        state = next
     }
     func clearNew(_ series: MangaSeries) { clearNew(Set(series.chapters.map(\.id))) }
     /// Takes chapters out of Updates without marking them read.
@@ -1208,8 +1262,9 @@ final class LibraryModel: ObservableObject {
         do {
             let chapters = try await source.chapters()
             try Task.checkCancellation()
-            let known = Set(state.chapters.map(\.id))
-            let fresh = known.isEmpty ? [] : chapters.filter { !known.contains($0.id) }
+            let result = ChapterRefresh.compare(state.chapters, with: chapters)
+            let fresh = state.chapters.isEmpty ? [] : result.fresh
+            carry(result.moved)
             state.chapters = chapters; state.catalogUpdated = Date()
             markNew(fresh, in: Self.berserkID)
             save()

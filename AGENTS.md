@@ -61,6 +61,7 @@ Swift 6 strict concurrency is on. `LibraryModel` is a main-actor `ObservableObje
 | `Novels.swift` | `NovelText.extract` (reader mode), `Syosetu`, `Kakuyomu`, `Wuxiaworld`, `NovelSource` |
 | `SourceManifest.swift` | Decodes `DefaultSources.json`; `parseList` for pasted lists |
 | `SeriesProgress.swift` | One-pass counts and the resume chapter per series (cached by `LibraryModel.progress(of:)`; use it instead of filtering chapters in views), and `StateWriter`, which saves the library off the main thread |
+| `ChapterRefresh.swift` | What is new when a series is checked, and which chapters only changed address |
 | `PageMargins.swift` | Finds blank scan borders to trim. Any ink on a line, down to one letter, stops the trim; never loosen this to a percentage |
 | `Rar.swift` | `RarIndex`: reads RAR4/RAR5 tables of contents and extracts stored entries only |
 | `LaunchQuotes.swift` + `CuratedQuotes.swift` | Launch card (see below) |

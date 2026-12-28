@@ -2,6 +2,8 @@
 
 ## New in 1.2
 
+1.2.4 fixes finished series showing hundreds of new chapters. When a site changes its links, the app now recognizes the chapters you already have, and your progress and bookmarks move with them. Series that were already hit are repaired at the next check.
+
 1.2.3 removes doubles, so each thing is in one place:
 - Checking for new chapters is in Updates, not in the library and series menus or Settings.
 - Covers say less: no MANGA label, and the number in the corner only shows once you've started a series.

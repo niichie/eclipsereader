@@ -116,6 +116,21 @@ final class ScreenTourChecks: XCTestCase {
         try await show("series undo", wait: 4, NavigationStack { SeriesView(seriesID: moon.id, reader: .constant(nil)) })
         model.undoRead()
         model.state = untouched
+        // A site changed its links: progress, bookmark and place follow, and nothing turns up as new.
+        let first = solo.chapters[0], second = solo.chapters[1]
+        let firstNow = Chapter(url: URL(string: "https://example.invalid/moved/1")!, title: first.title, number: first.number)
+        let secondNow = Chapter(url: URL(string: "https://example.invalid/moved/2")!, title: second.title, number: second.number)
+        model.state.progress[first.id] = ChapterProgress(page: 4, pageCount: 9, completed: true)
+        model.state.lastChapterID = first.id
+        model.state.bookmarks = [Bookmark(seriesID: solo.id, chapterID: first.id, chapterTitle: first.title, page: 4, pageCount: 9)]
+        model.state.newChapterIDs = [firstNow.id, second.id]
+        model.carry([.init(old: first, new: firstNow), .init(old: second, new: secondNow)])
+        XCTAssertEqual(model.state.progress[firstNow.id]?.completed, true)
+        XCTAssertNil(model.state.progress[first.id])
+        XCTAssertEqual(model.state.lastChapterID, firstNow.id)
+        XCTAssertEqual(model.state.bookmarks?.first?.chapterID, firstNow.id)
+        XCTAssertEqual(model.state.newChapterIDs, [secondNow.id], "only what was already new stays new")
+        model.state = untouched
         // An empty category, and a series without chapters.
         model.addCategory("Empty one")
         let bare = MangaSeries(id: "web-demo-bare", url: URL(string: "https://example.invalid/bare")!, title: "No Chapters Here",
